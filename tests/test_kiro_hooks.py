@@ -2,6 +2,8 @@
 
 import base64
 import hashlib
+import importlib.util
+import io
 import json
 import os
 import pathlib
@@ -12,11 +14,13 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 ENFORCE_UV = REPO_ROOT / "dot_agents/hooks/executable_enforce-uv.sh"
 JAPANESE_GUARD_KIRO = REPO_ROOT / "dot_agents/hooks/executable_japanese-guard-kiro.py"
 OTTY_KIRO = REPO_ROOT / "dot_agents/hooks/executable_otty-kiro.py"
+REX_KIRO = REPO_ROOT / "dot_agents/hooks/executable_rex-kiro.py"
 REDIRECT_GUARD_KIRO = REPO_ROOT / "dot_agents/hooks/executable_redirect-guard-kiro.py"
 HOOKS_DIR = REPO_ROOT / "private_dot_kiro/hooks"
 CHEZMOIIGNORE = REPO_ROOT / ".chezmoiignore"
@@ -779,6 +783,235 @@ class OttyKiroTest(unittest.TestCase):
                 )
 
 
+def load_rex_kiro(tmp: pathlib.Path):
+    hooks = tmp / "hooks"
+    hooks.mkdir(exist_ok=True)
+    shutil.copy(OTTY_KIRO, hooks / "otty-kiro.py")
+    shutil.copy(REX_KIRO, hooks / "rex-kiro.py")
+    spec = importlib.util.spec_from_file_location("rex_kiro", hooks / "rex-kiro.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def osc7577(data: bytes) -> dict[str, str]:
+    if not (data.startswith(b"\x1b]7577;") and data.endswith(b"\x1b\\")):
+        raise AssertionError(f"not an OSC 7577 report: {data!r}")
+    return dict(field.split("=", 1) for field in data[7:-2].decode().split(":"))
+
+
+class RexKiroReportTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.rex = load_rex_kiro(self.tmp)
+
+    def test_short_session_id(self) -> None:
+        self.assertEqual(
+            self.rex.short_session_id("sess_58f8ff53-7230-4965-9939-4035385605c8"),
+            "sess_58f8ff53",
+        )
+        self.assertEqual(self.rex.short_session_id("sess_test"), "sess_test")
+        for bad in ("", "x_58f8ff53-1", "sess_", "sess_a/b", "sess_" + "a" * 124):
+            with self.subTest(bad=bad):
+                self.assertIsNone(self.rex.short_session_id(bad))
+
+    def test_resume_argv_keeps_options_and_drops_question(self) -> None:
+        self.assertEqual(
+            self.rex.resume_argv(
+                ["chat", "--trust-all-tools", "--agent", "my agent", "fix it"],
+                "sess_58f8ff53-7230",
+            ),
+            [
+                "kiro-cli",
+                "chat",
+                "--resume-id",
+                "sess_58f8ff53",
+                "--trust-all-tools",
+                "--agent",
+                "my agent",
+            ],
+        )
+
+    def test_resume_argv_replaces_an_earlier_resume_id(self) -> None:
+        self.assertEqual(
+            self.rex.resume_argv(
+                ["chat", "--resume-id", "sess_old", "--trust-all-tools"],
+                "sess_58f8ff53-7230",
+            ),
+            ["kiro-cli", "chat", "--resume-id", "sess_58f8ff53", "--trust-all-tools"],
+        )
+
+    def test_resume_argv_adds_chat_without_arguments(self) -> None:
+        self.assertEqual(
+            self.rex.resume_argv([], "sess_test"),
+            ["kiro-cli", "chat", "--resume-id", "sess_test"],
+        )
+
+    def test_resume_argv_skips_non_interactive_and_bad_ids(self) -> None:
+        self.assertIsNone(
+            self.rex.resume_argv(["chat", "--no-interactive", "q"], "sess_test")
+        )
+        self.assertIsNone(self.rex.resume_argv(["chat"], "bad/id"))
+
+    def test_report_sequence(self) -> None:
+        argv = ["kiro-cli", "chat", "--resume-id", "sess_test"]
+        out = self.rex.report_sequence(argv, "/tmp/project", 4242, 1795543200, "t" * 22)
+        fields = osc7577(out)
+        self.assertEqual(list(fields), ["pid", "time", "argv", "cwd", "mac"])
+        self.assertEqual(fields["pid"], "4242")
+        self.assertEqual(fields["time"], "1795543200")
+        self.assertEqual([b64(a) for a in fields["argv"].split(",")], argv)
+        self.assertEqual(b64(fields["cwd"]), "/tmp/project")
+        body = out[7:-2].decode().rsplit(":mac=", 1)[0]
+        self.assertEqual(
+            fields["mac"], hashlib.sha256(f"{body}:{'t' * 22}".encode()).hexdigest()
+        )
+
+    def test_report_sequence_omits_relative_or_empty_cwd(self) -> None:
+        for cwd in ("", "project"):
+            with self.subTest(cwd=cwd):
+                out = self.rex.report_sequence(
+                    ["kiro-cli", "chat"], cwd, 1, 2, "t" * 22
+                )
+                self.assertNotIn("cwd", osc7577(out))
+
+    def test_report_sequence_rejects_control_characters(self) -> None:
+        self.assertIsNone(
+            self.rex.report_sequence(
+                ["kiro-cli", "chat", "--agent", "a\nb"], "/tmp", 1, 2, "t" * 22
+            )
+        )
+
+    @unittest.skipUnless(sys.platform == "darwin", "needs macOS")
+    def test_process_args_keeps_spaces_and_quotes(self) -> None:
+        argv = [sys.executable, "-c", "import time; time.sleep(30)", "a b", "c'd"]
+        child = subprocess.Popen(argv)
+        self.addCleanup(child.wait)
+        self.addCleanup(child.kill)
+        self.assertEqual(self.rex.process_args(child.pid), argv)
+
+    @unittest.skipUnless(sys.platform == "darwin", "needs macOS")
+    def test_ps_lookup_reads_a_child(self) -> None:
+        child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+        self.addCleanup(child.wait)
+        self.addCleanup(child.kill)
+        proc = self.rex.ps_lookup(child.pid)
+        self.assertEqual((proc.pid, proc.ppid), (child.pid, os.getpid()))
+        self.assertTrue(proc.name.lower().startswith("python"))
+        self.assertIsNone(self.rex.ps_lookup(999999))
+
+
+class RexKiroMainTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.rex = load_rex_kiro(self.tmp)
+        table = {
+            30: self.rex.Process(30, 20, None, "node"),
+            20: self.rex.Process(20, 10, "ttys001", "bun"),
+            10: self.rex.Process(10, 5, "ttys001", "kiro-cli"),
+            5: self.rex.Process(5, 1, "ttys001", "zsh"),
+        }
+        self.table = table
+        self.written: list[tuple[str, bytes]] = []
+        patches = {
+            "ps_lookup": table.get,
+            "process_args": lambda pid: ["kiro-cli", "chat", "--trust-all-tools"],
+            "write_tty": lambda path, data: self.written.append((path, data)),
+        }
+        for name, value in patches.items():
+            patcher = unittest.mock.patch.object(self.rex, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        for patcher in (
+            unittest.mock.patch.object(self.rex.os, "getppid", lambda: 30),
+            unittest.mock.patch.dict(os.environ, {"OSC7577_TOKEN": "t" * 22}),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def run_main(self, payload: dict | None = None) -> None:
+        payload = payload or {
+            "session_id": "sess_58f8ff53-7230",
+            "cwd": "/tmp/project",
+        }
+        with unittest.mock.patch.object(sys, "stdin", io.StringIO(json.dumps(payload))):
+            self.rex.main()
+
+    def test_find_kiro_walks_to_the_nearest_kiro_cli(self) -> None:
+        self.assertEqual(self.rex.find_kiro(30, self.table.get).pid, 10)
+        self.assertIsNone(self.rex.find_kiro(5, self.table.get))
+
+    def test_reports_to_the_kiro_tty(self) -> None:
+        self.run_main()
+        [(path, data)] = self.written
+        self.assertEqual(path, "/dev/ttys001")
+        fields = osc7577(data)
+        self.assertEqual(fields["pid"], "10")
+        self.assertEqual(
+            [b64(a) for a in fields["argv"].split(",")],
+            ["kiro-cli", "chat", "--resume-id", "sess_58f8ff53", "--trust-all-tools"],
+        )
+
+    def test_does_nothing_without_token(self) -> None:
+        with unittest.mock.patch.dict(os.environ, {}, clear=True):
+            self.run_main()
+        self.assertEqual(self.written, [])
+
+    def test_does_nothing_without_kiro_or_tty(self) -> None:
+        self.table[10] = self.rex.Process(10, 5, None, "kiro-cli")
+        self.run_main()
+        del self.table[10]
+        self.run_main()
+        self.assertEqual(self.written, [])
+
+    def test_does_nothing_for_unreadable_args(self) -> None:
+        with unittest.mock.patch.object(self.rex, "process_args", lambda pid: None):
+            self.run_main()
+        self.assertEqual(self.written, [])
+
+    def test_hook_file(self) -> None:
+        hook = "/home/u/.agents/hooks/rex-kiro.py"
+        self.assertEqual(
+            triggers(hook_file("rex-kiro.json.tmpl")),
+            [("SessionStart", hook), ("Stop", hook)],
+        )
+
+    @unittest.skipUnless(SYSTEM_PYTHON.exists(), "needs the macOS system Python")
+    def test_runs_on_the_system_python(self) -> None:
+        # An id that is not a Kiro session id walks the real process table
+        # but never writes, even when the tests run inside a Kiro pane.
+        result = subprocess.run(
+            [str(SYSTEM_PYTHON), str(self.tmp / "hooks/rex-kiro.py")],
+            input=json.dumps({"session_id": "not-a-session", "cwd": "/tmp"}),
+            capture_output=True,
+            text=True,
+            check=False,
+            env={**os.environ, "OSC7577_TOKEN": "t" * 22},
+        )
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+
+    @unittest.skipUnless(SYSTEM_PYTHON.exists(), "needs the macOS system Python")
+    def test_process_args_on_the_system_python(self) -> None:
+        code = (
+            "import importlib.util, os, sys\n"
+            "s = importlib.util.spec_from_file_location('r', sys.argv[1])\n"
+            "m = importlib.util.module_from_spec(s)\n"
+            "s.loader.exec_module(m)\n"
+            "print(m.process_args(os.getpid())[0])\n"
+        )
+        result = subprocess.run(
+            [str(SYSTEM_PYTHON), "-c", code, str(self.tmp / "hooks/rex-kiro.py")],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        self.assertIn("python", result.stdout.lower())
+
+
 FAKE_KIRO_CLI = """\
 #!/bin/sh
 [ -n "${KIRO_OTTY_TTY+x}" ] && echo "KIRO_OTTY_TTY=$KIRO_OTTY_TTY"
@@ -862,6 +1095,18 @@ class ChezmoiIgnoreTest(unittest.TestCase):
         self.assertNotIn(".kiro/hooks/otty-state.json", linux)
         self.assertNotIn(".kiro/hooks/otty-state.sh", linux)
         self.assertNotIn(".kiro/hooks", linux)
+
+    def test_linux_ignores_rex_files(self) -> None:
+        text = CHEZMOIIGNORE.read_text()
+        start = text.index("{{- else }}\n")
+        linux = text[start : text.index("{{- end }}", start)].splitlines()
+        for path in (
+            ".agents/hooks/rex-kiro.py",
+            ".config/rex",
+            ".kiro/hooks/rex-kiro.json",
+        ):
+            with self.subTest(path=path):
+                self.assertIn(path, linux)
 
     def test_removes_otty_state_hooks(self) -> None:
         lines = (REPO_ROOT / ".chezmoiremove").read_text().splitlines()

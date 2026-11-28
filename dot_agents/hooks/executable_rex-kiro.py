@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""Kiro CLI hook that reports the resume command of a session to Rex.
+
+Usage: rex-kiro.py (run on SessionStart and Stop)
+
+Rex restores a pane's program after a server restart when the program reports
+its resume command with the Program Resume Protocol (OSC 7577) and a
+`resume.trust.kiro` rule in ~/.config/rex/init.lua trusts it. The hook reports
+`kiro-cli chat --resume-id <short id> <launch options>` on every turn, so a
+session that Rex resumed reports again and survives the next restart too.
+
+Rex starts a resumed command without running zsh functions, so the kiro-cli
+wrapper's KIRO_OTTY_TTY and KIRO_OTTY_ARGS are missing from a resumed
+session. The hook therefore reads the pid, tty, and exact argv of the nearest
+kiro-cli ancestor from the process table instead of the environment.
+
+Rex matches the session id with `rex.match.id`, which allows no hyphens, and
+Kiro's --resume-id accepts a unique prefix, so the report carries the id up to
+its first hyphen (`sess_58f8ff53`). Panes outside Rex have no OSC7577_TOKEN,
+and the hook does nothing there.
+"""
+
+# Kiro's hook environment can resolve python3 to the macOS system Python 3.9,
+# which cannot evaluate `str | None` annotations at import time.
+from __future__ import annotations
+
+import base64
+import collections
+import contextlib
+import ctypes
+import hashlib
+import importlib.util
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+OTTY_KIRO_PATH = Path(__file__).with_name("otty-kiro.py")
+CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+# rex.match.id: 1 to 128 letters, digits, and underscores.
+SHORT_ID = re.compile(r"sess_[A-Za-z0-9_]{1,123}")
+CTL_KERN = 1
+KERN_PROCARGS2 = 49
+MAX_ANCESTORS = 32
+
+Process = collections.namedtuple("Process", "pid ppid tty name")
+
+
+def load_otty_kiro():
+    spec = importlib.util.spec_from_file_location("otty_kiro", OTTY_KIRO_PATH)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load {OTTY_KIRO_PATH}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def short_session_id(session_id: str) -> str | None:
+    short = session_id.split("-", 1)[0]
+    return short if SHORT_ID.fullmatch(short) else None
+
+
+def resume_argv(args: list[str], session_id: str) -> list[str] | None:
+    short = short_session_id(session_id)
+    if short is None:
+        return None
+    resume = load_otty_kiro().resume_args(shlex.join(args), short)
+    if resume is None:
+        return None
+    # resume_args ends with `--resume-id <id>`. A Rex rule matches its command
+    # as a prefix and the flags after it, so the id moves up behind `chat`.
+    words = shlex.split(resume)[1:-2]
+    return ["kiro-cli", "chat", "--resume-id", short, *words]
+
+
+def _b64(value: str) -> str:
+    return base64.b64encode(value.encode()).decode()
+
+
+def report_sequence(
+    argv: list[str], cwd: str, pid: int, now: int, token: str
+) -> bytes | None:
+    if any(CONTROL.search(arg) for arg in [*argv, cwd]):
+        return None
+    body = f"pid={pid}:time={now}:argv={','.join(_b64(arg) for arg in argv)}"
+    if cwd.startswith("/"):
+        body += f":cwd={_b64(cwd)}"
+    mac = hashlib.sha256(f"{body}:{token}".encode()).hexdigest()
+    return f"\x1b]7577;{body}:mac={mac}\x1b\\".encode()
+
+
+def ps_lookup(pid: int) -> Process | None:
+    out = subprocess.run(
+        ["ps", "-o", "ppid=,tty=,comm=", "-p", str(pid)],
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout.strip()
+    fields = out.split(None, 2)
+    if len(fields) != 3:
+        return None
+    ppid, tty, comm = fields
+    return Process(pid, int(ppid), None if tty == "??" else tty, os.path.basename(comm))
+
+
+def find_kiro(pid: int, lookup) -> Process | None:
+    for _ in range(MAX_ANCESTORS):
+        if pid <= 1:
+            return None
+        proc = lookup(pid)
+        if proc is None:
+            return None
+        if proc.name == "kiro-cli":
+            return proc
+        pid = proc.ppid
+    return None
+
+
+def process_args(pid: int) -> list[str] | None:
+    """Returns the exact argv of a process from sysctl KERN_PROCARGS2."""
+    if sys.platform != "darwin":
+        return None
+    libc = ctypes.CDLL(None, use_errno=True)
+    mib = (ctypes.c_int * 3)(CTL_KERN, KERN_PROCARGS2, pid)
+    size = ctypes.c_size_t(0)
+    if libc.sysctl(mib, 3, None, ctypes.byref(size), None, 0) != 0:
+        return None
+    buf = ctypes.create_string_buffer(size.value)
+    if libc.sysctl(mib, 3, buf, ctypes.byref(size), None, 0) != 0:
+        return None
+    raw = buf.raw[: size.value]
+    # Layout: int argc, exec path, NUL padding, argv strings, environment.
+    argc = int.from_bytes(raw[:4], sys.byteorder)
+    pos = raw.find(b"\0", 4)
+    if pos < 0:
+        return None
+    while pos < len(raw) and raw[pos] == 0:
+        pos += 1
+    words = raw[pos:].split(b"\0", argc)[:argc]
+    if len(words) != argc:
+        return None
+    try:
+        return [word.decode() for word in words]
+    except UnicodeDecodeError:
+        return None
+
+
+def write_tty(path: str, data: bytes) -> None:
+    fd = os.open(path, os.O_WRONLY | os.O_NOCTTY)
+    try:
+        os.write(fd, data)
+    finally:
+        os.close(fd)
+
+
+def main() -> None:
+    token = os.environ.get("OSC7577_TOKEN")
+    if not token:
+        return
+    data = json.load(sys.stdin)
+    kiro = find_kiro(os.getppid(), ps_lookup)
+    if kiro is None or kiro.tty is None:
+        return
+    args = process_args(kiro.pid)
+    if not args:
+        return
+    argv = resume_argv(args[1:], data.get("session_id") or "")
+    if argv is None:
+        return
+    report = report_sequence(
+        argv, data.get("cwd") or "", kiro.pid, int(time.time()), token
+    )
+    if report is not None:
+        write_tty(f"/dev/{kiro.tty}", report)
+
+
+if __name__ == "__main__":
+    # Reporting to Rex must never disturb Kiro, whatever goes wrong.
+    with contextlib.suppress(Exception):
+        main()

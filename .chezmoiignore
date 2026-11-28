@@ -17,11 +17,14 @@ git
 {{- end }}
 {{- else }}
 .agents/hooks/otty-kiro.py
+.agents/hooks/rex-kiro.py
 .agents/skills/obsidian-ops
 .claude/skills/obsidian-ops
 .config/1Password/ssh/agent.toml
 .config/karabiner
+.config/rex
 .kiro/hooks/otty-kiro.json
+.kiro/hooks/rex-kiro.json
 .kiro/skills/obsidian-ops
 git
 Library
