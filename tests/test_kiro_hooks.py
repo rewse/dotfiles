@@ -2,6 +2,7 @@
 
 import base64
 import hashlib
+import importlib.util
 import json
 import os
 import pathlib
@@ -12,11 +13,13 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 ENFORCE_UV = REPO_ROOT / "dot_agents/hooks/executable_enforce-uv.sh"
 JAPANESE_GUARD_KIRO = REPO_ROOT / "dot_agents/hooks/executable_japanese-guard-kiro.py"
 OTTY_KIRO = REPO_ROOT / "dot_agents/hooks/executable_otty-kiro.py"
+REX_KIRO = REPO_ROOT / "dot_agents/hooks/executable_rex-kiro.py"
 REDIRECT_GUARD_KIRO = REPO_ROOT / "dot_agents/hooks/executable_redirect-guard-kiro.py"
 HOOKS_DIR = REPO_ROOT / "private_dot_kiro/hooks"
 CHEZMOIIGNORE = REPO_ROOT / ".chezmoiignore"
@@ -777,6 +780,109 @@ class OttyKiroTest(unittest.TestCase):
                 self.assertEqual(
                     self.run_hook("session-start", session_id=session_id), b""
                 )
+
+
+def load_rex_kiro(tmp: pathlib.Path):
+    hooks = tmp / "hooks"
+    hooks.mkdir(exist_ok=True)
+    shutil.copy(OTTY_KIRO, hooks / "otty-kiro.py")
+    shutil.copy(REX_KIRO, hooks / "rex-kiro.py")
+    spec = importlib.util.spec_from_file_location("rex_kiro", hooks / "rex-kiro.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def osc7577(data: bytes) -> dict[str, str]:
+    if not (data.startswith(b"\x1b]7577;") and data.endswith(b"\x1b\\")):
+        raise AssertionError(f"not an OSC 7577 report: {data!r}")
+    return dict(field.split("=", 1) for field in data[7:-2].decode().split(":"))
+
+
+class RexKiroReportTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.rex = load_rex_kiro(self.tmp)
+
+    def test_short_session_id(self) -> None:
+        self.assertEqual(
+            self.rex.short_session_id("sess_58f8ff53-7230-4965-9939-4035385605c8"),
+            "sess_58f8ff53",
+        )
+        self.assertEqual(self.rex.short_session_id("sess_test"), "sess_test")
+        for bad in ("", "x_58f8ff53-1", "sess_", "sess_a/b", "sess_" + "a" * 124):
+            with self.subTest(bad=bad):
+                self.assertIsNone(self.rex.short_session_id(bad))
+
+    def test_resume_argv_keeps_options_and_drops_question(self) -> None:
+        self.assertEqual(
+            self.rex.resume_argv(
+                ["chat", "--trust-all-tools", "--agent", "my agent", "fix it"],
+                "sess_58f8ff53-7230",
+            ),
+            [
+                "kiro-cli",
+                "chat",
+                "--trust-all-tools",
+                "--agent",
+                "my agent",
+                "--resume-id",
+                "sess_58f8ff53",
+            ],
+        )
+
+    def test_resume_argv_replaces_an_earlier_resume_id(self) -> None:
+        self.assertEqual(
+            self.rex.resume_argv(
+                ["chat", "--resume-id", "sess_old", "--trust-all-tools"],
+                "sess_58f8ff53-7230",
+            ),
+            ["kiro-cli", "chat", "--trust-all-tools", "--resume-id", "sess_58f8ff53"],
+        )
+
+    def test_resume_argv_adds_chat_without_arguments(self) -> None:
+        self.assertEqual(
+            self.rex.resume_argv([], "sess_test"),
+            ["kiro-cli", "chat", "--resume-id", "sess_test"],
+        )
+
+    def test_resume_argv_skips_non_interactive_and_bad_ids(self) -> None:
+        self.assertIsNone(
+            self.rex.resume_argv(["chat", "--no-interactive", "q"], "sess_test")
+        )
+        self.assertIsNone(self.rex.resume_argv(["chat"], "bad/id"))
+
+    def test_report_sequence(self) -> None:
+        argv = ["kiro-cli", "chat", "--resume-id", "sess_test"]
+        out = self.rex.report_sequence(
+            argv, "/tmp/project", 4242, 1795543200, "t" * 22
+        )
+        fields = osc7577(out)
+        self.assertEqual(list(fields), ["pid", "time", "argv", "cwd", "mac"])
+        self.assertEqual(fields["pid"], "4242")
+        self.assertEqual(fields["time"], "1795543200")
+        self.assertEqual([b64(a) for a in fields["argv"].split(",")], argv)
+        self.assertEqual(b64(fields["cwd"]), "/tmp/project")
+        body = out[7:-2].decode().rsplit(":mac=", 1)[0]
+        self.assertEqual(
+            fields["mac"], hashlib.sha256(f"{body}:{'t' * 22}".encode()).hexdigest()
+        )
+
+    def test_report_sequence_omits_relative_or_empty_cwd(self) -> None:
+        for cwd in ("", "project"):
+            with self.subTest(cwd=cwd):
+                out = self.rex.report_sequence(
+                    ["kiro-cli", "chat"], cwd, 1, 2, "t" * 22
+                )
+                self.assertNotIn("cwd", osc7577(out))
+
+    def test_report_sequence_rejects_control_characters(self) -> None:
+        self.assertIsNone(
+            self.rex.report_sequence(
+                ["kiro-cli", "chat", "--agent", "a\nb"], "/tmp", 1, 2, "t" * 22
+            )
+        )
 
 
 FAKE_KIRO_CLI = """\
