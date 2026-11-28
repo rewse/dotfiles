@@ -25,17 +25,29 @@ and the hook does nothing there.
 from __future__ import annotations
 
 import base64
+import collections
+import contextlib
+import ctypes
 import hashlib
 import importlib.util
+import json
 import os
 import re
 import shlex
+import subprocess
+import sys
+import time
 from pathlib import Path
 
 OTTY_KIRO_PATH = Path(__file__).with_name("otty-kiro.py")
 CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 # rex.match.id: 1 to 128 letters, digits, and underscores.
 SHORT_ID = re.compile(r"sess_[A-Za-z0-9_]{1,123}")
+CTL_KERN = 1
+KERN_PROCARGS2 = 49
+MAX_ANCESTORS = 32
+
+Process = collections.namedtuple("Process", "pid ppid tty name")
 
 
 def load_otty_kiro():
@@ -76,3 +88,94 @@ def report_sequence(
         body += f":cwd={_b64(cwd)}"
     mac = hashlib.sha256(f"{body}:{token}".encode()).hexdigest()
     return f"\x1b]7577;{body}:mac={mac}\x1b\\".encode()
+
+
+def ps_lookup(pid: int) -> Process | None:
+    out = subprocess.run(
+        ["ps", "-o", "ppid=,tty=,comm=", "-p", str(pid)],
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout.strip()
+    fields = out.split(None, 2)
+    if len(fields) != 3:
+        return None
+    ppid, tty, comm = fields
+    return Process(pid, int(ppid), None if tty == "??" else tty, os.path.basename(comm))
+
+
+def find_kiro(pid: int, lookup) -> Process | None:
+    for _ in range(MAX_ANCESTORS):
+        if pid <= 1:
+            return None
+        proc = lookup(pid)
+        if proc is None:
+            return None
+        if proc.name == "kiro-cli":
+            return proc
+        pid = proc.ppid
+    return None
+
+
+def process_args(pid: int) -> list[str] | None:
+    """Returns the exact argv of a process from sysctl KERN_PROCARGS2."""
+    if sys.platform != "darwin":
+        return None
+    libc = ctypes.CDLL(None, use_errno=True)
+    mib = (ctypes.c_int * 3)(CTL_KERN, KERN_PROCARGS2, pid)
+    size = ctypes.c_size_t(0)
+    if libc.sysctl(mib, 3, None, ctypes.byref(size), None, 0) != 0:
+        return None
+    buf = ctypes.create_string_buffer(size.value)
+    if libc.sysctl(mib, 3, buf, ctypes.byref(size), None, 0) != 0:
+        return None
+    raw = buf.raw[: size.value]
+    # Layout: int argc, exec path, NUL padding, argv strings, environment.
+    argc = int.from_bytes(raw[:4], sys.byteorder)
+    pos = raw.find(b"\0", 4)
+    if pos < 0:
+        return None
+    while pos < len(raw) and raw[pos] == 0:
+        pos += 1
+    words = raw[pos:].split(b"\0", argc)[:argc]
+    if len(words) != argc:
+        return None
+    try:
+        return [word.decode() for word in words]
+    except UnicodeDecodeError:
+        return None
+
+
+def write_tty(path: str, data: bytes) -> None:
+    fd = os.open(path, os.O_WRONLY | os.O_NOCTTY)
+    try:
+        os.write(fd, data)
+    finally:
+        os.close(fd)
+
+
+def main() -> None:
+    token = os.environ.get("OSC7577_TOKEN")
+    if not token:
+        return
+    data = json.load(sys.stdin)
+    kiro = find_kiro(os.getppid(), ps_lookup)
+    if kiro is None or kiro.tty is None:
+        return
+    args = process_args(kiro.pid)
+    if not args:
+        return
+    argv = resume_argv(args[1:], data.get("session_id") or "")
+    if argv is None:
+        return
+    report = report_sequence(
+        argv, data.get("cwd") or "", kiro.pid, int(time.time()), token
+    )
+    if report is not None:
+        write_tty(f"/dev/{kiro.tty}", report)
+
+
+if __name__ == "__main__":
+    # Reporting to Rex must never disturb Kiro, whatever goes wrong.
+    with contextlib.suppress(Exception):
+        main()

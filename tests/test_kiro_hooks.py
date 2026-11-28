@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import importlib.util
+import io
 import json
 import os
 import pathlib
@@ -883,6 +884,128 @@ class RexKiroReportTest(unittest.TestCase):
                 ["kiro-cli", "chat", "--agent", "a\nb"], "/tmp", 1, 2, "t" * 22
             )
         )
+
+    @unittest.skipUnless(sys.platform == "darwin", "needs macOS")
+    def test_process_args_keeps_spaces_and_quotes(self) -> None:
+        argv = [sys.executable, "-c", "import time; time.sleep(30)", "a b", "c'd"]
+        child = subprocess.Popen(argv)
+        self.addCleanup(child.wait)
+        self.addCleanup(child.kill)
+        self.assertEqual(self.rex.process_args(child.pid), argv)
+
+    @unittest.skipUnless(sys.platform == "darwin", "needs macOS")
+    def test_ps_lookup_reads_a_child(self) -> None:
+        child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+        self.addCleanup(child.wait)
+        self.addCleanup(child.kill)
+        proc = self.rex.ps_lookup(child.pid)
+        self.assertEqual((proc.pid, proc.ppid), (child.pid, os.getpid()))
+        self.assertTrue(proc.name.lower().startswith("python"))
+        self.assertIsNone(self.rex.ps_lookup(999999))
+
+
+class RexKiroMainTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.rex = load_rex_kiro(self.tmp)
+        table = {
+            30: self.rex.Process(30, 20, None, "node"),
+            20: self.rex.Process(20, 10, "ttys001", "bun"),
+            10: self.rex.Process(10, 5, "ttys001", "kiro-cli"),
+            5: self.rex.Process(5, 1, "ttys001", "zsh"),
+        }
+        self.table = table
+        self.written: list[tuple[str, bytes]] = []
+        patches = {
+            "ps_lookup": table.get,
+            "process_args": lambda pid: ["kiro-cli", "chat", "--trust-all-tools"],
+            "write_tty": lambda path, data: self.written.append((path, data)),
+        }
+        for name, value in patches.items():
+            patcher = unittest.mock.patch.object(self.rex, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        for patcher in (
+            unittest.mock.patch.object(self.rex.os, "getppid", lambda: 30),
+            unittest.mock.patch.dict(os.environ, {"OSC7577_TOKEN": "t" * 22}),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def run_main(self, payload: dict | None = None) -> None:
+        payload = payload or {
+            "session_id": "sess_58f8ff53-7230",
+            "cwd": "/tmp/project",
+        }
+        with unittest.mock.patch.object(
+            sys, "stdin", io.StringIO(json.dumps(payload))
+        ):
+            self.rex.main()
+
+    def test_find_kiro_walks_to_the_nearest_kiro_cli(self) -> None:
+        self.assertEqual(self.rex.find_kiro(30, self.table.get).pid, 10)
+        self.assertIsNone(self.rex.find_kiro(5, self.table.get))
+
+    def test_reports_to_the_kiro_tty(self) -> None:
+        self.run_main()
+        [(path, data)] = self.written
+        self.assertEqual(path, "/dev/ttys001")
+        fields = osc7577(data)
+        self.assertEqual(fields["pid"], "10")
+        self.assertEqual(
+            [b64(a) for a in fields["argv"].split(",")],
+            ["kiro-cli", "chat", "--trust-all-tools", "--resume-id", "sess_58f8ff53"],
+        )
+
+    def test_does_nothing_without_token(self) -> None:
+        with unittest.mock.patch.dict(os.environ, {}, clear=True):
+            self.run_main()
+        self.assertEqual(self.written, [])
+
+    def test_does_nothing_without_kiro_or_tty(self) -> None:
+        self.table[10] = self.rex.Process(10, 5, None, "kiro-cli")
+        self.run_main()
+        del self.table[10]
+        self.run_main()
+        self.assertEqual(self.written, [])
+
+    def test_does_nothing_for_unreadable_args(self) -> None:
+        with unittest.mock.patch.object(self.rex, "process_args", lambda pid: None):
+            self.run_main()
+        self.assertEqual(self.written, [])
+
+    @unittest.skipUnless(SYSTEM_PYTHON.exists(), "needs the macOS system Python")
+    def test_runs_on_the_system_python(self) -> None:
+        # An id that is not a Kiro session id walks the real process table
+        # but never writes, even when the tests run inside a Kiro pane.
+        result = subprocess.run(
+            [str(SYSTEM_PYTHON), str(self.tmp / "hooks/rex-kiro.py")],
+            input=json.dumps({"session_id": "not-a-session", "cwd": "/tmp"}),
+            capture_output=True,
+            text=True,
+            check=False,
+            env={**os.environ, "OSC7577_TOKEN": "t" * 22},
+        )
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+
+    @unittest.skipUnless(SYSTEM_PYTHON.exists(), "needs the macOS system Python")
+    def test_process_args_on_the_system_python(self) -> None:
+        code = (
+            "import importlib.util, os, sys\n"
+            "s = importlib.util.spec_from_file_location('r', sys.argv[1])\n"
+            "m = importlib.util.module_from_spec(s)\n"
+            "s.loader.exec_module(m)\n"
+            "print(m.process_args(os.getpid())[0])\n"
+        )
+        result = subprocess.run(
+            [str(SYSTEM_PYTHON), "-c", code, str(self.tmp / "hooks/rex-kiro.py")],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        self.assertIn("python", result.stdout.lower())
 
 
 FAKE_KIRO_CLI = """\
