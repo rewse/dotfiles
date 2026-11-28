@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3（macOS システム Python 3.9 互換）、`ctypes`、chezmoi テンプレート、Rex の Lua 設定、`unittest`。
 
-**Spec:** `docs/superpowers/specs/2026-11-29-rex-kiro-resume-design.md`
+**Spec:** `docs/superpowers/archive/specs/2026-11-29-rex-kiro-resume-design.md`
 
 ## Global Constraints
 
