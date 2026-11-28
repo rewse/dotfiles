@@ -789,6 +789,7 @@ def load_rex_kiro(tmp: pathlib.Path):
     shutil.copy(OTTY_KIRO, hooks / "otty-kiro.py")
     shutil.copy(REX_KIRO, hooks / "rex-kiro.py")
     spec = importlib.util.spec_from_file_location("rex_kiro", hooks / "rex-kiro.py")
+    assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -856,9 +857,7 @@ class RexKiroReportTest(unittest.TestCase):
 
     def test_report_sequence(self) -> None:
         argv = ["kiro-cli", "chat", "--resume-id", "sess_test"]
-        out = self.rex.report_sequence(
-            argv, "/tmp/project", 4242, 1795543200, "t" * 22
-        )
+        out = self.rex.report_sequence(argv, "/tmp/project", 4242, 1795543200, "t" * 22)
         fields = osc7577(out)
         self.assertEqual(list(fields), ["pid", "time", "argv", "cwd", "mac"])
         self.assertEqual(fields["pid"], "4242")
@@ -938,9 +937,7 @@ class RexKiroMainTest(unittest.TestCase):
             "session_id": "sess_58f8ff53-7230",
             "cwd": "/tmp/project",
         }
-        with unittest.mock.patch.object(
-            sys, "stdin", io.StringIO(json.dumps(payload))
-        ):
+        with unittest.mock.patch.object(sys, "stdin", io.StringIO(json.dumps(payload))):
             self.rex.main()
 
     def test_find_kiro_walks_to_the_nearest_kiro_cli(self) -> None:
@@ -974,6 +971,13 @@ class RexKiroMainTest(unittest.TestCase):
         with unittest.mock.patch.object(self.rex, "process_args", lambda pid: None):
             self.run_main()
         self.assertEqual(self.written, [])
+
+    def test_hook_file(self) -> None:
+        hook = "/home/u/.agents/hooks/rex-kiro.py"
+        self.assertEqual(
+            triggers(hook_file("rex-kiro.json.tmpl")),
+            [("SessionStart", hook), ("Stop", hook)],
+        )
 
     @unittest.skipUnless(SYSTEM_PYTHON.exists(), "needs the macOS system Python")
     def test_runs_on_the_system_python(self) -> None:
@@ -1091,6 +1095,18 @@ class ChezmoiIgnoreTest(unittest.TestCase):
         self.assertNotIn(".kiro/hooks/otty-state.json", linux)
         self.assertNotIn(".kiro/hooks/otty-state.sh", linux)
         self.assertNotIn(".kiro/hooks", linux)
+
+    def test_linux_ignores_rex_files(self) -> None:
+        text = CHEZMOIIGNORE.read_text()
+        start = text.index("{{- else }}\n")
+        linux = text[start : text.index("{{- end }}", start)].splitlines()
+        for path in (
+            ".agents/hooks/rex-kiro.py",
+            ".config/rex",
+            ".kiro/hooks/rex-kiro.json",
+        ):
+            with self.subTest(path=path):
+                self.assertIn(path, linux)
 
     def test_removes_otty_state_hooks(self) -> None:
         lines = (REPO_ROOT / ".chezmoiremove").read_text().splitlines()

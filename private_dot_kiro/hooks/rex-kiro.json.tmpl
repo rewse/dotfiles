@@ -1,0 +1,21 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "rex-kiro-session-start",
+      "trigger": "SessionStart",
+      "action": {
+        "type": "command",
+        "command": "{{ .chezmoi.homeDir }}/.agents/hooks/rex-kiro.py"
+      }
+    },
+    {
+      "name": "rex-kiro-stop",
+      "trigger": "Stop",
+      "action": {
+        "type": "command",
+        "command": "{{ .chezmoi.homeDir }}/.agents/hooks/rex-kiro.py"
+      }
+    }
+  ]
+}
