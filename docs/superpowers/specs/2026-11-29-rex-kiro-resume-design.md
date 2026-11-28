@@ -47,7 +47,7 @@ Rex のサーバーが再起動したとき、ペインで動いていた Kiro C
 2. 標準入力の JSON から `session_id` と `cwd` を読む。`session_id` が `sess_` で始まらない、または短縮形が `rex.match.id` に合わないなら何もしない。
 3. 自分の親をたどって、実行ファイル名が `kiro-cli` の最も近い祖先を探し、その pid、tty、引数を `ps` で読む。見つからない、または tty がない（`??`）なら何もしない。
 4. 引数から `kiro-cli` を除き、`otty-kiro.py` の `resume_args` と同じ規則で再開コマンドを作る。`--no-interactive` なら報告しない。`resume_args` は `otty-kiro.py` を `importlib` で読み込んで使う（`otty-kiro.py` が `japanese-guard-kiro.py` を読むのと同じ方法）。
-5. `argv` を `kiro-cli chat <残したオプション> --resume-id <短縮 ID>`、`cwd` をフック入力の `cwd`、`pid` を `kiro-cli` の pid、`time` を現在時刻として本文を組み、`mac` を `sha256(本文 + ":" + トークン)` の 16 進で付ける。
+5. `argv` を `kiro-cli chat --resume-id <短縮 ID> <残したオプション>`（Rex のルールはコマンドを先頭一致で見て、その後ろをフラグとして読むので、ID は `chat` の直後に置く）、`cwd` をフック入力の `cwd`、`pid` を `kiro-cli` の pid、`time` を現在時刻として本文を組み、`mac` を `sha256(本文 + ":" + トークン)` の 16 進で付ける。
 6. `\x1b]7577;<本文>:mac=<mac>\x1b\\` を `/dev/<tty>` に書く。
 7. 例外はすべて握りつぶす。
 
@@ -67,11 +67,18 @@ rex.set("resume.trust.kiro", {
     ["--effort"] = { "keep", values = 1 },
     ["--mode"] = { "keep", values = 1 },
     ["--model"] = { "keep", values = 1 },
+    ["--resume"] = "drop",
+    ["--resume-id"] = { "drop", values = 1 },
+    ["--resume-picker"] = "drop",
     ["--trust-all-tools"] = "keep",
     ["--trust-tools"] = { "keep", values = 1 },
+    ["-a"] = "keep",
+    ["-r"] = "drop",
   },
 })
 ```
+
+Rex は報告されたコマンドだけでなく、`kiro-cli` が起動されたときのコマンドラインのフラグもルールと照らし合わせる。Rex が再開した Kiro は `--resume-id` 付きで起動しているので、会話を選ぶフラグ（`--resume-id`、`--resume`、`-r`、`--resume-picker`）は `drop` として載せる。`-a` は `--trust-all-tools` の短縮形。
 
 `--trust-tools=` のように `=` で値を渡す形も Rex は受け付ける。反映には `rex config reload` が要る。chezmoi の適用後に自動で reload するかどうかは実装者が決める。
 

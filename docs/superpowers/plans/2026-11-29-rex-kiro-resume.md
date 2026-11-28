@@ -15,12 +15,12 @@
 - 配布は macOS だけ。`.chezmoiignore` の Linux 側に `.agents/hooks/rex-kiro.py`、`.config/rex`、`.kiro/hooks/rex-kiro.json` を足す。
 - `OSC7577_TOKEN` がなければ何もしない。
 - 報告の形式は `\x1b]7577;pid=<pid>:time=<秒>:argv=<b64,...>:cwd=<b64>:mac=<hex>\x1b\\`。`mac` は `sha256(本文 + ":" + トークン)` の 16 進 64 桁。
-- 再開コマンドは `kiro-cli chat <残したオプション> --resume-id <短縮 ID>`。短縮 ID は最初の `-` より前（例 `sess_58f8ff53`）で、`[A-Za-z0-9_]{1,128}` に合うこと。
+- 再開コマンドは `kiro-cli chat --resume-id <短縮 ID> <残したオプション>`。短縮 ID は最初の `-` より前（例 `sess_58f8ff53`）で、`[A-Za-z0-9_]{1,128}` に合うこと。（Task 4 で順序を修正: Rex のルールは `chat --resume-id <id>` を先頭一致で見る）
 - `--no-interactive` の実行と位置引数（起動時の質問）は再開しない。
 - `clear` は送らない。
 - ファイル先頭に `from __future__ import annotations` を置く（システム Python 3.9 対策）。
 - 例外はすべて握りつぶし、標準出力にも標準エラーにも何も出さない。
-- trust rule が残すフラグは `--agent`、`--effort`、`--mode`、`--model`、`--trust-all-tools`、`--trust-tools`。
+- trust rule が残すフラグは `--agent`、`--effort`、`--mode`、`--model`、`--trust-all-tools`、`--trust-tools`、`-a`。落とすフラグは `--resume`、`--resume-id`、`--resume-picker`、`-r`（Task 4 で追加: Rex は起動時のコマンドラインのフラグも照合し、再開された Kiro は `--resume-id` 付きで起動している）。
 - `rex config reload` は chezmoi から走らせない（実装者判断: Rex はサーバー起動時に `init.lua` を読み、再開の可否はその時点のルールで決まるので、配布だけで足りる）。
 
 ## Review Focus

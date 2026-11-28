@@ -6,7 +6,7 @@ Usage: rex-kiro.py (run on SessionStart and Stop)
 Rex restores a pane's program after a server restart when the program reports
 its resume command with the Program Resume Protocol (OSC 7577) and a
 `resume.trust.kiro` rule in ~/.config/rex/init.lua trusts it. The hook reports
-`kiro-cli chat <launch options> --resume-id <short id>` on every turn, so a
+`kiro-cli chat --resume-id <short id> <launch options>` on every turn, so a
 session that Rex resumed reports again and survives the next restart too.
 
 Rex starts a resumed command without running zsh functions, so the kiro-cli
@@ -71,7 +71,10 @@ def resume_argv(args: list[str], session_id: str) -> list[str] | None:
     resume = load_otty_kiro().resume_args(shlex.join(args), short)
     if resume is None:
         return None
-    return ["kiro-cli", *shlex.split(resume)]
+    # resume_args ends with `--resume-id <id>`. A Rex rule matches its command
+    # as a prefix and the flags after it, so the id moves up behind `chat`.
+    words = shlex.split(resume)[1:-2]
+    return ["kiro-cli", "chat", "--resume-id", short, *words]
 
 
 def _b64(value: str) -> str:

@@ -826,11 +826,11 @@ class RexKiroReportTest(unittest.TestCase):
             [
                 "kiro-cli",
                 "chat",
+                "--resume-id",
+                "sess_58f8ff53",
                 "--trust-all-tools",
                 "--agent",
                 "my agent",
-                "--resume-id",
-                "sess_58f8ff53",
             ],
         )
 
@@ -840,7 +840,7 @@ class RexKiroReportTest(unittest.TestCase):
                 ["chat", "--resume-id", "sess_old", "--trust-all-tools"],
                 "sess_58f8ff53-7230",
             ),
-            ["kiro-cli", "chat", "--trust-all-tools", "--resume-id", "sess_58f8ff53"],
+            ["kiro-cli", "chat", "--resume-id", "sess_58f8ff53", "--trust-all-tools"],
         )
 
     def test_resume_argv_adds_chat_without_arguments(self) -> None:
@@ -952,7 +952,7 @@ class RexKiroMainTest(unittest.TestCase):
         self.assertEqual(fields["pid"], "10")
         self.assertEqual(
             [b64(a) for a in fields["argv"].split(",")],
-            ["kiro-cli", "chat", "--trust-all-tools", "--resume-id", "sess_58f8ff53"],
+            ["kiro-cli", "chat", "--resume-id", "sess_58f8ff53", "--trust-all-tools"],
         )
 
     def test_does_nothing_without_token(self) -> None:
