@@ -28,7 +28,7 @@
 
 ## フォーマット
 
-必須の見出しは中身が乏しくても残す。オプションの見出しは条件に当てはまるときだけ書く。各型は世の中のまとめ（Google の [Writing good CL descriptions](https://google.github.io/eng-practices/review/developer/cl-descriptions.html)、Jira などのバグ報告テンプレート、ITIL の変更依頼）と、security-findings スキルの既存 PR 形式に合わせている。
+必須の見出しは原則として書くが、Summary の言い直しにしかならないときは省いてよい（例: 変更が一つだけの PR の Changes）。ただし PR の Tests と After merge は常に残し、該当がなければ理由を添えて `None`、`Nothing` と書く。この二つは見出しがないと「何もない」のか「書き忘れた」のかを読み手が区別できないためである。オプションの見出しは条件に当てはまるときだけ書く。各型は世の中のまとめ（Google の [Writing good CL descriptions](https://google.github.io/eng-practices/review/developer/cl-descriptions.html)、Jira などのバグ報告テンプレート、ITIL の変更依頼）と、security-findings スキルの既存 PR 形式に合わせている。
 
 ### Issue（不具合）
 
