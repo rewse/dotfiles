@@ -1011,6 +1011,138 @@ class RexKiroMainTest(unittest.TestCase):
         self.assertEqual((result.returncode, result.stderr), (0, ""))
         self.assertIn("python", result.stdout.lower())
 
+    @unittest.skipUnless(SYSTEM_PYTHON.exists(), "needs the macOS system Python")
+    def test_launch_runs_on_the_system_python(self) -> None:
+        # The sleeping child never becomes kiro-cli, so launch waits out its
+        # timeout and writes nothing.
+        child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+        self.addCleanup(child.wait)
+        self.addCleanup(child.kill)
+        result = subprocess.run(
+            [
+                str(SYSTEM_PYTHON),
+                str(self.tmp / "hooks/rex-kiro.py"),
+                "launch",
+                str(child.pid),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=20,
+            env={**os.environ, "OSC7577_TOKEN": "t" * 22},
+        )
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+
+
+class RexKiroLaunchTest(unittest.TestCase):
+    RESUMED = ["kiro-cli", "chat", "--resume-id", "sess_a"]
+
+    def setUp(self) -> None:
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.rex = load_rex_kiro(self.tmp)
+        self.written: list[tuple[str, bytes]] = []
+        table = {10: self.rex.Process(10, 5, "ttys001", "kiro-cli")}
+        for patcher in (
+            unittest.mock.patch.object(
+                self.rex,
+                "write_tty",
+                lambda path, data: self.written.append((path, data)),
+            ),
+            unittest.mock.patch.object(self.rex, "ps_lookup", table.get),
+            unittest.mock.patch.object(self.rex.time, "sleep", lambda seconds: None),
+            unittest.mock.patch.dict(os.environ, {"OSC7577_TOKEN": "t" * 22}),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def args(self, value):
+        return unittest.mock.patch.object(self.rex, "process_args", value)
+
+    def test_resume_id(self) -> None:
+        self.assertEqual(
+            self.rex.resume_id(["chat", "--resume-id", "sess_a"]), "sess_a"
+        )
+        self.assertEqual(self.rex.resume_id(["chat", "--resume-id=sess_b"]), "sess_b")
+        self.assertEqual(
+            self.rex.resume_id(
+                ["chat", "--resume-id", "sess_a", "--resume-id=sess_c"]
+            ),
+            "sess_c",
+        )
+        self.assertIsNone(self.rex.resume_id(["chat", "--trust-all-tools"]))
+        self.assertIsNone(self.rex.resume_id(["chat", "--resume-id"]))
+
+    def test_wait_for_exec_returns_the_kiro_argv(self) -> None:
+        calls = iter(
+            [
+                ["/bin/bash", "/x/kiro-cli", "chat"],
+                ["/opt/homebrew/bin/kiro-cli", "chat", "--resume-id", "sess_a"],
+            ]
+        )
+        with self.args(lambda pid: next(calls)):
+            self.assertEqual(
+                self.rex.wait_for_exec(10),
+                ["/opt/homebrew/bin/kiro-cli", "chat", "--resume-id", "sess_a"],
+            )
+
+    def test_wait_for_exec_times_out(self) -> None:
+        clock = iter(range(100))
+        with self.args(lambda pid: ["/bin/bash"]), unittest.mock.patch.object(
+            self.rex.time, "monotonic", lambda: next(clock)
+        ):
+            self.assertIsNone(self.rex.wait_for_exec(10, timeout=5))
+
+    def test_wait_for_exec_stops_when_the_process_is_gone(self) -> None:
+        with self.args(lambda pid: None):
+            self.assertIsNone(self.rex.wait_for_exec(10))
+
+    def test_launch_reports_to_the_kiro_tty(self) -> None:
+        argv = [
+            "/opt/homebrew/bin/kiro-cli",
+            "chat",
+            "--resume-id",
+            "sess_8ecf0cef",
+            "--trust-all-tools",
+        ]
+        with self.args(lambda pid: argv), unittest.mock.patch.object(
+            self.rex.os, "getcwd", lambda: "/tmp/project"
+        ):
+            self.rex.launch(10)
+        [(path, data)] = self.written
+        self.assertEqual(path, "/dev/ttys001")
+        fields = osc7577(data)
+        self.assertEqual(fields["pid"], "10")
+        self.assertEqual(
+            [b64(a) for a in fields["argv"].split(",")],
+            ["kiro-cli", "chat", "--resume-id", "sess_8ecf0cef", "--trust-all-tools"],
+        )
+        self.assertEqual(b64(fields["cwd"]), "/tmp/project")
+
+    def test_launch_does_nothing_without_token(self) -> None:
+        with unittest.mock.patch.dict(os.environ, {}, clear=True), self.args(
+            lambda pid: self.RESUMED
+        ):
+            self.rex.launch(10)
+        self.assertEqual(self.written, [])
+
+    def test_launch_does_nothing_when_the_process_is_gone(self) -> None:
+        with self.args(lambda pid: None):
+            self.rex.launch(10)
+        self.assertEqual(self.written, [])
+
+    def test_launch_does_nothing_without_a_tty(self) -> None:
+        with self.args(lambda pid: self.RESUMED), unittest.mock.patch.object(
+            self.rex, "ps_lookup", lambda pid: self.rex.Process(10, 5, None, "kiro-cli")
+        ):
+            self.rex.launch(10)
+        self.assertEqual(self.written, [])
+
+    def test_launch_skips_a_bad_resume_id(self) -> None:
+        with self.args(lambda pid: ["kiro-cli", "chat", "--resume-id", "bad/id"]):
+            self.rex.launch(10)
+        self.assertEqual(self.written, [])
+
 
 FAKE_KIRO_CLI = """\
 #!/bin/sh

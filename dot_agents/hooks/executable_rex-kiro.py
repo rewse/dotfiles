@@ -1,13 +1,21 @@
 #!/usr/bin/env python3
 """Kiro CLI hook that reports the resume command of a session to Rex.
 
-Usage: rex-kiro.py (run on SessionStart and Stop)
+Usage:
+  rex-kiro.py             (run on SessionStart and Stop)
+  rex-kiro.py launch PID  (run by the kiro-cli wrapper)
 
 Rex restores a pane's program after a server restart when the program reports
 its resume command with the Program Resume Protocol (OSC 7577) and a
 `resume.trust.kiro` rule in ~/.config/rex/init.lua trusts it. The hook reports
 `kiro-cli chat --resume-id <short id> <launch options>` on every turn, so a
 session that Rex resumed reports again and survives the next restart too.
+
+Rex binds a report to the reporting process, and a resumed kiro-cli fires no
+hook until its first prompt. The kiro-cli wrapper in ~/.local/libexec/rex-kiro
+therefore runs `launch` with its own pid before it execs kiro-cli; `launch`
+waits for the exec and reports the session named by --resume-id, so a pane
+left idle after a resume still survives the next restart.
 
 Rex starts a resumed command without running zsh functions, so the kiro-cli
 wrapper's KIRO_OTTY_TTY and KIRO_OTTY_ARGS are missing from a resumed
@@ -157,6 +165,52 @@ def write_tty(path: str, data: bytes) -> None:
         os.close(fd)
 
 
+def resume_id(args: list[str]) -> str | None:
+    """Returns the last --resume-id value in args, which exclude argv[0]."""
+    found = None
+    for i, arg in enumerate(args):
+        if arg == "--resume-id":
+            found = args[i + 1] if i + 1 < len(args) else None
+        elif arg.startswith("--resume-id="):
+            found = arg.split("=", 1)[1]
+    return found
+
+
+def wait_for_exec(
+    pid: int, timeout: float = 10.0, interval: float = 0.1
+) -> list[str] | None:
+    """Returns the argv of pid once the wrapper has exec'd kiro-cli."""
+    deadline = time.monotonic() + timeout
+    while True:
+        args = process_args(pid)
+        if not args:
+            return None
+        if os.path.basename(args[0]) == "kiro-cli":
+            return args
+        if time.monotonic() >= deadline:
+            return None
+        time.sleep(interval)
+
+
+def launch(pid: int) -> None:
+    """Reports the resume command of a kiro-cli that the wrapper is starting."""
+    token = os.environ.get("OSC7577_TOKEN")
+    if not token:
+        return
+    args = wait_for_exec(pid)
+    if args is None:
+        return
+    proc = ps_lookup(pid)
+    if proc is None or proc.tty is None:
+        return
+    argv = resume_argv(args[1:], resume_id(args[1:]) or "")
+    if argv is None:
+        return
+    report = report_sequence(argv, os.getcwd(), pid, int(time.time()), token)
+    if report is not None:
+        write_tty(f"/dev/{proc.tty}", report)
+
+
 def main() -> None:
     token = os.environ.get("OSC7577_TOKEN")
     if not token:
@@ -181,4 +235,7 @@ def main() -> None:
 if __name__ == "__main__":
     # Reporting to Rex must never disturb Kiro, whatever goes wrong.
     with contextlib.suppress(Exception):
-        main()
+        if len(sys.argv) == 3 and sys.argv[1] == "launch":
+            launch(int(sys.argv[2]))
+        else:
+            main()
