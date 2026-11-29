@@ -1,0 +1,114 @@
+---
+name: issue-pr-format
+description: Use when writing or editing the title or body of a GitHub issue or pull request in any repository, including bug reports, requests for someone to carry out steps, feature requests, and fix or other pull requests.
+---
+
+# Issue and Pull Request Format
+
+## Overview
+
+Every issue and pull request body follows one of five types below: the headings in the order shown, at the level shown. The Summary alone lets a reader decide from a list or a notification; the sections after it come in the order the reader needs them.
+
+## Precedence
+
+- When the repository's `AGENTS.md` or a repository-specific skill defines a format, follow it instead.
+- Leave bodies that a tool generates or owns, such as Dependabot pull requests or issues a sync job rewrites, as they are.
+- When editing an existing body, change only the part the request concerns. Convert it to these types only when asked.
+
+## Language
+
+Write the title and body in English. When the user names a language, write both in that language and translate the headings too.
+
+## Choosing a type
+
+| Kind | Type |
+|---|---|
+| Issue: something behaves wrongly | Bug |
+| Issue: someone has to carry out steps (deploy, grant access, run something on another host) | Request |
+| Issue: something should exist that does not | Feature request |
+| Pull request that fixes a bug | Fix PR |
+| Any other pull request (feat, refactor, docs, dependencies) | Other PR |
+
+When an issue fits two kinds, choose the one that matches its main purpose and put the other facts in that type's sections. Title a pull request as a Conventional Commits subject.
+
+## Section levels
+
+- **Required:** always present. When Tests or After merge has nothing to report, write `None` or `Nothing` with the reason, because a missing heading reads as forgotten.
+- **Recommended:** present unless it would only restate the Summary.
+- **Optional:** present only when its condition holds.
+
+The Summary is one to three sentences and always says what happens (or what the change does) and why it matters.
+
+## Types
+
+Use these exact headings, in this order.
+
+### Bug
+
+| Heading | Level | Content |
+|---|---|---|
+| Summary | Required | What goes wrong and why it is a problem |
+| Expected | Recommended | What should happen, and the basis for expecting it |
+| Actual | Recommended | What happens instead: a short description and the decisive error line, with the full log folded |
+| Frequency | Optional | When known: every time, N of M runs, only under a condition |
+| Impact | Recommended | Who is blocked from what, and how badly |
+| Workaround | Optional | When a way to get by until the fix exists |
+| Environment | Optional | When it happens only on certain hosts, OS, or versions |
+| Steps to reproduce | Optional | When actions reproduce it |
+
+### Request
+
+| Heading | Level | Content |
+|---|---|---|
+| Summary | Required | Who should do what |
+| Why | Recommended | Why it is needed and what waits on it |
+| Prerequisites | Optional | When the work needs a specific host, role, account and region, or branch and commit |
+| Steps | Recommended | Commands in the order they run, ready to copy |
+| Done when | Recommended | How to confirm it is complete |
+| Rollback | Optional | When there is a way to undo it if it goes wrong |
+
+### Feature request
+
+| Heading | Level | Content |
+|---|---|---|
+| Summary | Required | What should become possible |
+| Why | Recommended | What is hard today, and what gets better |
+| Workaround | Optional | When there is a way to get by today, and why it falls short |
+| Out of scope | Optional | When the scope could be misread; placed before the solution |
+| Proposal | Optional | When there is an idea of how to build it |
+| Alternatives | Optional | When other approaches were considered and set aside |
+
+### Fix PR
+
+| Heading | Level | Content |
+|---|---|---|
+| Summary | Required | What it fixes and why; `Fixes #N` when there is an issue |
+| Expected | Recommended | As in Bug; one line when an issue holds the details |
+| Actual | Recommended | As in Bug; one line when an issue holds the details |
+| Frequency | Optional | As in Bug |
+| Impact | Recommended | As in Bug; one line when an issue holds the details |
+| Changes | Recommended | One line per change: what changes and why that fixes it |
+| Limitations | Optional | When part of the problem stays unfixed or the approach has a known weakness |
+| Tests | Required | New or changed tests, local validation, and live checks with their results |
+| Not verified | Optional | What the tests could not check, and what happens if it is wrong |
+| After merge | Required | Steps in the order they run, each a command to copy; `Nothing` when the merge completes it |
+
+### Other PR
+
+| Heading | Level | Content |
+|---|---|---|
+| Summary | Required | What it does and why |
+| Why | Optional | When the reason does not fit in the Summary, or to record why this approach was chosen |
+| Changes | Recommended | As in Fix PR |
+| Limitations | Optional | As in Fix PR |
+| Tests | Required | As in Fix PR |
+| Not verified | Optional | As in Fix PR |
+| After merge | Required | As in Fix PR |
+
+Limitations follows Changes and Not verified follows Tests, because each is judged while reading the section before it: a limitation is a known weakness the reader accepts or rejects, and an unverified item is something the reader may check.
+
+## Writing rules
+
+- Give enough context that the body still makes sense when its links no longer open.
+- Fold logs, command output, and diffs longer than 10 lines in `<details><summary>…</summary>`, with the summary naming what is inside. Keep the short description and the decisive lines outside the fold.
+- Never fold the commands in Steps or After merge, whatever their length.
