@@ -33,6 +33,8 @@ Rex の再起動で Kiro CLI のセッションを再開できるのは 1 回目
 
 `.chezmoiignore` の非 darwin 側に `.local/libexec/rex-kiro` を加え、`rex-kiro.py` と同じく macOS だけに配る。
 
+`dot_zshrc.tmpl` の zsh 関数 `kiro-cli()`（Otty 用。終了後に `OSC 88 clear` を送るので kiro-cli を子として待つ）はそのまま残す。関数は `command kiro-cli` で PATH を引くので、対話 zsh では「関数 → ラッパー → 本物」、Rex の再開では「ラッパー → 本物」の順に通る。ラッパーは pid を引き継ぐため exec する必要があり、終了を待つ関数とは一本化しない。
+
 `7cf34ded5d65` の Toolbox の `sandbox/kiro-cli` が、自分では動かずに別のプロセスを子として起動するスクリプトなら、`launch` の待ち条件も既存フックの `find_kiro` も満たされない。その場合は報告しないだけで kiro-cli の起動は妨げないが、`7cf34ded5d65` での実機確認で確かめる。
 
 ## 実装者に任せること
