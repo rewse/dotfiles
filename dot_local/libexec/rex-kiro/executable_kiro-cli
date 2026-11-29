@@ -1,0 +1,43 @@
+#!/bin/bash
+#
+# Start the next kiro-cli on PATH, first asking ~/.agents/hooks/rex-kiro.py to
+# report a resumed chat to Rex. Rex ties a resume report to the reporting
+# process, and a kiro-cli started with --resume-id fires no Kiro hook until its
+# first prompt, so without a report at launch a pane that Rex resumed and that
+# stays idle is lost on the next Rex restart.
+#
+# The wrapper lives in its own directory at the front of PATH rather than in
+# ~/.local/bin, where Toolbox manages kiro-cli on some hosts. It execs kiro-cli
+# so the pid that the report names is kiro-cli's own.
+
+set -uo pipefail
+
+self="${BASH_SOURCE[0]}"
+real=""
+IFS=: read -r -a dirs <<< "${PATH}"
+for dir in "${dirs[@]}"; do
+    candidate="${dir:-.}/kiro-cli"
+    if [[ -x "${candidate}" && ! "${candidate}" -ef "${self}" ]]; then
+        real="${candidate}"
+        break
+    fi
+done
+
+if [[ -z "${real}" ]]; then
+    echo "kiro-cli: no kiro-cli found on PATH after the Rex wrapper" >&2
+    exit 127
+fi
+
+if [[ -n "${OSC7577_TOKEN:-}" && "${1:-}" == chat ]]; then
+    for argument in "${@:2}"; do
+        if [[ "${argument}" == --resume-id || "${argument}" == --resume-id=* ]]; then
+            hook="${HOME}/.agents/hooks/rex-kiro.py"
+            if [[ -x "${hook}" ]]; then
+                "${hook}" launch "$$" </dev/null >/dev/null 2>&1 &
+            fi
+            break
+        fi
+    done
+fi
+
+exec "${real}" "$@"
