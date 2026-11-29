@@ -14,10 +14,12 @@ import subprocess
 import sys
 import tempfile
 import time
+import typing
 import unittest
 import unittest.mock
 
 from chezmoi_template import execute_template
+
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 ENFORCE_UV = REPO_ROOT / "dot_agents/hooks/executable_enforce-uv.sh"
 JAPANESE_GUARD_KIRO = REPO_ROOT / "dot_agents/hooks/executable_japanese-guard-kiro.py"
@@ -1039,7 +1041,7 @@ class RexKiroMainTest(unittest.TestCase):
 
 
 class RexKiroLaunchTest(unittest.TestCase):
-    RESUMED = ["kiro-cli", "chat", "--resume-id", "sess_a"]
+    RESUMED: typing.ClassVar[list[str]] = ["kiro-cli", "chat", "--resume-id", "sess_a"]
 
     def setUp(self) -> None:
         self.tmp = pathlib.Path(tempfile.mkdtemp())
@@ -1069,9 +1071,7 @@ class RexKiroLaunchTest(unittest.TestCase):
         )
         self.assertEqual(self.rex.resume_id(["chat", "--resume-id=sess_b"]), "sess_b")
         self.assertEqual(
-            self.rex.resume_id(
-                ["chat", "--resume-id", "sess_a", "--resume-id=sess_c"]
-            ),
+            self.rex.resume_id(["chat", "--resume-id", "sess_a", "--resume-id=sess_c"]),
             "sess_c",
         )
         self.assertIsNone(self.rex.resume_id(["chat", "--trust-all-tools"]))
@@ -1092,8 +1092,9 @@ class RexKiroLaunchTest(unittest.TestCase):
 
     def test_wait_for_exec_times_out(self) -> None:
         clock = iter(range(100))
-        with self.args(lambda pid: ["/bin/bash"]), unittest.mock.patch.object(
-            self.rex.time, "monotonic", lambda: next(clock)
+        with (
+            self.args(lambda pid: ["/bin/bash"]),
+            unittest.mock.patch.object(self.rex.time, "monotonic", lambda: next(clock)),
         ):
             self.assertIsNone(self.rex.wait_for_exec(10, timeout=5))
 
@@ -1109,8 +1110,9 @@ class RexKiroLaunchTest(unittest.TestCase):
             "sess_8ecf0cef",
             "--trust-all-tools",
         ]
-        with self.args(lambda pid: argv), unittest.mock.patch.object(
-            self.rex.os, "getcwd", lambda: "/tmp/project"
+        with (
+            self.args(lambda pid: argv),
+            unittest.mock.patch.object(self.rex.os, "getcwd", lambda: "/tmp/project"),
         ):
             self.rex.launch(10)
         [(path, data)] = self.written
@@ -1124,8 +1126,9 @@ class RexKiroLaunchTest(unittest.TestCase):
         self.assertEqual(b64(fields["cwd"]), "/tmp/project")
 
     def test_launch_does_nothing_without_token(self) -> None:
-        with unittest.mock.patch.dict(os.environ, {}, clear=True), self.args(
-            lambda pid: self.RESUMED
+        with (
+            unittest.mock.patch.dict(os.environ, {}, clear=True),
+            self.args(lambda pid: self.RESUMED),
         ):
             self.rex.launch(10)
         self.assertEqual(self.written, [])
@@ -1136,8 +1139,13 @@ class RexKiroLaunchTest(unittest.TestCase):
         self.assertEqual(self.written, [])
 
     def test_launch_does_nothing_without_a_tty(self) -> None:
-        with self.args(lambda pid: self.RESUMED), unittest.mock.patch.object(
-            self.rex, "ps_lookup", lambda pid: self.rex.Process(10, 5, None, "kiro-cli")
+        with (
+            self.args(lambda pid: self.RESUMED),
+            unittest.mock.patch.object(
+                self.rex,
+                "ps_lookup",
+                lambda pid: self.rex.Process(10, 5, None, "kiro-cli"),
+            ),
         ):
             self.rex.launch(10)
         self.assertEqual(self.written, [])
@@ -1253,18 +1261,14 @@ class RexKiroWrapperTest(unittest.TestCase):
             (["settings", "--resume-id", "sess_a"], "t" * 22),
         ):
             with self.subTest(args=args, token=token):
-                result, kiro, hook = self.run_wrapper(
-                    *args, token=token
-                )
+                result, kiro, hook = self.run_wrapper(*args, token=token)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(kiro[1:], args)
                 self.assertEqual(hook, [])
 
     def test_runs_without_the_hook(self) -> None:
         (self.home / ".agents/hooks/rex-kiro.py").unlink()
-        result, kiro, _ = self.run_wrapper(
-            "chat", "--resume-id", "sess_a"
-        )
+        result, kiro, _ = self.run_wrapper("chat", "--resume-id", "sess_a")
         self.assertEqual((result.returncode, result.stderr), (0, ""))
         self.assertEqual(kiro[1:], ["chat", "--resume-id", "sess_a"])
 
@@ -1278,13 +1282,9 @@ class RexKiroWrapperTest(unittest.TestCase):
         self.assertEqual(kiro[1:], ["--version"])
 
     def test_fails_without_a_real_kiro_cli(self) -> None:
-        result, kiro, _ = self.run_wrapper(
-            "chat", path=f"{self.wrapper}:/usr/bin:/bin"
-        )
+        result, kiro, _ = self.run_wrapper("chat", path=f"{self.wrapper}:/usr/bin:/bin")
         self.assertEqual(result.returncode, 127)
-        self.assertIn(
-            "no kiro-cli found on PATH after the Rex wrapper", result.stderr
-        )
+        self.assertIn("no kiro-cli found on PATH after the Rex wrapper", result.stderr)
         self.assertEqual(kiro, [])
 
 
