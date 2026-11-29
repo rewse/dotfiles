@@ -17,7 +17,7 @@ real=""
 IFS=: read -r -a dirs <<< "${PATH}"
 for dir in "${dirs[@]}"; do
     candidate="${dir:-.}/kiro-cli"
-    if [[ -x "${candidate}" && ! "${candidate}" -ef "${self}" ]]; then
+    if [[ -f "${candidate}" && -x "${candidate}" && ! "${candidate}" -ef "${self}" ]]; then
         real="${candidate}"
         break
     fi
@@ -33,7 +33,10 @@ if [[ -n "${OSC7577_TOKEN:-}" && "${1:-}" == chat ]]; then
         if [[ "${argument}" == --resume-id || "${argument}" == --resume-id=* ]]; then
             hook="${HOME}/.agents/hooks/rex-kiro.py"
             if [[ -x "${hook}" ]]; then
-                "${hook}" launch "$$" </dev/null >/dev/null 2>&1 &
+                # The subshell exits at once, so launchd adopts the report
+                # rather than kiro-cli, which never reaps it. $$ stays the
+                # wrapper's pid inside the subshell.
+                ( "${hook}" launch "$$" </dev/null >/dev/null 2>&1 & )
             fi
             break
         fi

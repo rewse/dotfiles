@@ -1163,6 +1163,7 @@ exit "${FAKE_STATUS:-0}"
 """
 REX_FAKE_HOOK = """\
 #!/bin/sh
+printf '%s' "$PPID" > "$HOOK_CALLS.ppid"
 printf '%s\\000' "$@" > "$HOOK_CALLS.tmp"
 mv "$HOOK_CALLS.tmp" "$HOOK_CALLS"
 """
@@ -1251,6 +1252,24 @@ class RexKiroWrapperTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 # exec keeps the wrapper's pid, so the hook gets kiro-cli's pid.
                 self.assertEqual(hook, ["launch", kiro[0]])
+
+    def test_report_is_not_a_child_of_kiro(self) -> None:
+        # kiro-cli never reaps a child it did not start, so a report left as
+        # its child stays a zombie for the whole session.
+        _, kiro, hook = self.run_wrapper(
+            "chat", "--resume-id", "sess_a", expect_hook=True
+        )
+        self.assertEqual(hook, ["launch", kiro[0]])
+        parent = (self.tmp / "hook-calls.ppid").read_text()
+        self.assertNotEqual(parent, kiro[0])
+
+    def test_skips_a_directory_named_kiro_cli(self) -> None:
+        decoy = self.tmp / "decoy"
+        (decoy / "kiro-cli").mkdir(parents=True)
+        path = f"{self.wrapper}:{decoy}:{self.real}:/usr/bin:/bin"
+        result, kiro, _ = self.run_wrapper("--version", path=path)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(kiro[1:], ["--version"])
 
     def test_does_not_launch_outside_rex_or_a_resumed_chat(self) -> None:
         for args, token in (
