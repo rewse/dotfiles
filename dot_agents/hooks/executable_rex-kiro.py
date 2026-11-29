@@ -18,7 +18,7 @@ waits for the exec and reports the session named by --resume-id, so a pane
 left idle after a resume still survives the next restart.
 
 Rex starts a resumed command without running zsh functions, so the kiro-cli
-wrapper's KIRO_OTTY_TTY and KIRO_OTTY_ARGS are missing from a resumed
+zsh function's KIRO_OTTY_TTY and KIRO_OTTY_ARGS are missing from a resumed
 session. The hook therefore reads the pid, tty, and exact argv of the nearest
 kiro-cli ancestor from the process table instead of the environment.
 
