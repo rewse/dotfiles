@@ -13,19 +13,25 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
+import typing
 import unittest
 import unittest.mock
+
+from chezmoi_template import execute_template
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 ENFORCE_UV = REPO_ROOT / "dot_agents/hooks/executable_enforce-uv.sh"
 JAPANESE_GUARD_KIRO = REPO_ROOT / "dot_agents/hooks/executable_japanese-guard-kiro.py"
 OTTY_KIRO = REPO_ROOT / "dot_agents/hooks/executable_otty-kiro.py"
 REX_KIRO = REPO_ROOT / "dot_agents/hooks/executable_rex-kiro.py"
+REX_WRAPPER = REPO_ROOT / "dot_local/libexec/rex-kiro/executable_kiro-cli"
 REDIRECT_GUARD_KIRO = REPO_ROOT / "dot_agents/hooks/executable_redirect-guard-kiro.py"
 HOOKS_DIR = REPO_ROOT / "private_dot_kiro/hooks"
 CHEZMOIIGNORE = REPO_ROOT / ".chezmoiignore"
 SYSTEM_PYTHON = pathlib.Path("/usr/bin/python3")
 ZSHRC = REPO_ROOT / "dot_zshrc.tmpl"
+ZPROFILE = REPO_ROOT / "dot_zprofile.tmpl"
 
 SESSION_ID = "sess_test"
 GUARD_STUB = """\
@@ -1011,6 +1017,294 @@ class RexKiroMainTest(unittest.TestCase):
         self.assertEqual((result.returncode, result.stderr), (0, ""))
         self.assertIn("python", result.stdout.lower())
 
+    @unittest.skipUnless(SYSTEM_PYTHON.exists(), "needs the macOS system Python")
+    def test_launch_runs_on_the_system_python(self) -> None:
+        # An exited pid makes launch return at its first lookup and write
+        # nothing, so the run only proves the script loads and dispatches.
+        child = subprocess.Popen([sys.executable, "-c", "pass"])
+        child.wait()
+        result = subprocess.run(
+            [
+                str(SYSTEM_PYTHON),
+                str(self.tmp / "hooks/rex-kiro.py"),
+                "launch",
+                str(child.pid),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=20,
+            env={**os.environ, "OSC7577_TOKEN": "t" * 22},
+        )
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+
+
+class RexKiroLaunchTest(unittest.TestCase):
+    RESUMED: typing.ClassVar[list[str]] = ["kiro-cli", "chat", "--resume-id", "sess_a"]
+
+    def setUp(self) -> None:
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.rex = load_rex_kiro(self.tmp)
+        self.written: list[tuple[str, bytes]] = []
+        table = {10: self.rex.Process(10, 5, "ttys001", "kiro-cli")}
+        for patcher in (
+            unittest.mock.patch.object(
+                self.rex,
+                "write_tty",
+                lambda path, data: self.written.append((path, data)),
+            ),
+            unittest.mock.patch.object(self.rex, "ps_lookup", table.get),
+            unittest.mock.patch.object(self.rex.time, "sleep", lambda seconds: None),
+            unittest.mock.patch.dict(os.environ, {"OSC7577_TOKEN": "t" * 22}),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def args(self, value):
+        return unittest.mock.patch.object(self.rex, "process_args", value)
+
+    def test_resume_id(self) -> None:
+        self.assertEqual(
+            self.rex.resume_id(["chat", "--resume-id", "sess_a"]), "sess_a"
+        )
+        self.assertEqual(self.rex.resume_id(["chat", "--resume-id=sess_b"]), "sess_b")
+        self.assertEqual(
+            self.rex.resume_id(["chat", "--resume-id", "sess_a", "--resume-id=sess_c"]),
+            "sess_c",
+        )
+        self.assertIsNone(self.rex.resume_id(["chat", "--trust-all-tools"]))
+        self.assertIsNone(self.rex.resume_id(["chat", "--resume-id"]))
+
+    def test_wait_for_exec_returns_the_kiro_argv(self) -> None:
+        calls = iter(
+            [
+                ["/bin/bash", "/x/kiro-cli", "chat"],
+                ["/opt/homebrew/bin/kiro-cli", "chat", "--resume-id", "sess_a"],
+            ]
+        )
+        with self.args(lambda pid: next(calls)):
+            self.assertEqual(
+                self.rex.wait_for_exec(10),
+                ["/opt/homebrew/bin/kiro-cli", "chat", "--resume-id", "sess_a"],
+            )
+
+    def test_wait_for_exec_times_out(self) -> None:
+        clock = iter(range(100))
+        with (
+            self.args(lambda pid: ["/bin/bash"]),
+            unittest.mock.patch.object(self.rex.time, "monotonic", lambda: next(clock)),
+        ):
+            self.assertIsNone(self.rex.wait_for_exec(10, timeout=5))
+
+    def test_wait_for_exec_stops_when_the_process_is_gone(self) -> None:
+        with self.args(lambda pid: None):
+            self.assertIsNone(self.rex.wait_for_exec(10))
+
+    def test_launch_reports_to_the_kiro_tty(self) -> None:
+        argv = [
+            "/opt/homebrew/bin/kiro-cli",
+            "chat",
+            "--resume-id",
+            "sess_8ecf0cef",
+            "--trust-all-tools",
+        ]
+        with (
+            self.args(lambda pid: argv),
+            unittest.mock.patch.object(self.rex.os, "getcwd", lambda: "/tmp/project"),
+        ):
+            self.rex.launch(10)
+        [(path, data)] = self.written
+        self.assertEqual(path, "/dev/ttys001")
+        fields = osc7577(data)
+        self.assertEqual(fields["pid"], "10")
+        self.assertEqual(
+            [b64(a) for a in fields["argv"].split(",")],
+            ["kiro-cli", "chat", "--resume-id", "sess_8ecf0cef", "--trust-all-tools"],
+        )
+        self.assertEqual(b64(fields["cwd"]), "/tmp/project")
+
+    def test_launch_does_nothing_without_token(self) -> None:
+        with (
+            unittest.mock.patch.dict(os.environ, {}, clear=True),
+            self.args(lambda pid: self.RESUMED),
+        ):
+            self.rex.launch(10)
+        self.assertEqual(self.written, [])
+
+    def test_launch_does_nothing_when_the_process_is_gone(self) -> None:
+        with self.args(lambda pid: None):
+            self.rex.launch(10)
+        self.assertEqual(self.written, [])
+
+    def test_launch_does_nothing_without_a_tty(self) -> None:
+        with (
+            self.args(lambda pid: self.RESUMED),
+            unittest.mock.patch.object(
+                self.rex,
+                "ps_lookup",
+                lambda pid: self.rex.Process(10, 5, None, "kiro-cli"),
+            ),
+        ):
+            self.rex.launch(10)
+        self.assertEqual(self.written, [])
+
+    def test_launch_skips_a_bad_resume_id(self) -> None:
+        with self.args(lambda pid: ["kiro-cli", "chat", "--resume-id", "bad/id"]):
+            self.rex.launch(10)
+        self.assertEqual(self.written, [])
+
+
+REX_FAKE_REAL = """\
+#!/bin/sh
+sleep 0.3
+printf '%s\\000' "$$" "$@" > "$KIRO_CALLS"
+exit "${FAKE_STATUS:-0}"
+"""
+REX_FAKE_HOOK = """\
+#!/bin/sh
+printf '%s' "$PPID" > "$HOOK_CALLS.ppid"
+printf '%s\\000' "$@" > "$HOOK_CALLS.tmp"
+mv "$HOOK_CALLS.tmp" "$HOOK_CALLS"
+"""
+
+
+class RexKiroWrapperTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.wrapper = self.tmp / "wrapper"
+        self.real = self.tmp / "real"
+        self.home = self.tmp / "home"
+        hooks = self.home / ".agents/hooks"
+        for directory in (self.wrapper, self.real, hooks):
+            directory.mkdir(parents=True)
+        for path, content in (
+            (self.wrapper / "kiro-cli", REX_WRAPPER.read_text()),
+            (self.real / "kiro-cli", REX_FAKE_REAL),
+            (hooks / "rex-kiro.py", REX_FAKE_HOOK),
+        ):
+            path.write_text(content)
+            path.chmod(0o755)
+
+    @staticmethod
+    def read_calls(path: pathlib.Path) -> list[str]:
+        if not path.exists():
+            return []
+        return [v.decode() for v in path.read_bytes().split(b"\0")[:-1]]
+
+    def run_wrapper(
+        self,
+        *args: str,
+        token: str | None = "t" * 22,
+        path: str | None = None,
+        status: int = 0,
+        expect_hook: bool = False,
+    ) -> tuple[subprocess.CompletedProcess[str], list[str], list[str]]:
+        # The hook starts in the background, so a run that should not start it
+        # still waits briefly before reading its record.
+        kiro_calls = self.tmp / "kiro-calls"
+        hook_calls = self.tmp / "hook-calls"
+        for calls in (kiro_calls, hook_calls):
+            calls.unlink(missing_ok=True)
+        env = {
+            k: v
+            for k, v in os.environ.items()
+            if k not in ("OSC7577_TOKEN", "KIRO_OTTY_TTY", "KIRO_OTTY_ARGS")
+        }
+        env.update(
+            PATH=path or f"{self.wrapper}:{self.real}:/usr/bin:/bin",
+            HOME=str(self.home),
+            FAKE_STATUS=str(status),
+            KIRO_CALLS=str(kiro_calls),
+            HOOK_CALLS=str(hook_calls),
+        )
+        if token is not None:
+            env["OSC7577_TOKEN"] = token
+        result = subprocess.run(
+            [str(self.wrapper / "kiro-cli"), *args],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            check=False,
+            env=env,
+            timeout=20,
+        )
+        deadline = time.monotonic() + (5 if expect_hook else 0.5)
+        while not hook_calls.exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        return result, self.read_calls(kiro_calls), self.read_calls(hook_calls)
+
+    def test_passes_arguments_and_status_through(self) -> None:
+        result, kiro, hook = self.run_wrapper(
+            "chat", "--agent", "my agent", "it's", status=3, token=None
+        )
+        self.assertEqual(result.returncode, 3)
+        self.assertEqual(kiro[1:], ["chat", "--agent", "my agent", "it's"])
+        self.assertEqual(hook, [])
+
+    def test_launches_the_report_for_a_resumed_chat(self) -> None:
+        for resume in (["--resume-id", "sess_a"], ["--resume-id=sess_a"]):
+            with self.subTest(resume=resume):
+                result, kiro, hook = self.run_wrapper(
+                    "chat", *resume, "--trust-all-tools", expect_hook=True
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                # exec keeps the wrapper's pid, so the hook gets kiro-cli's pid.
+                self.assertEqual(hook, ["launch", kiro[0]])
+
+    def test_report_is_not_a_child_of_kiro(self) -> None:
+        # kiro-cli never reaps a child it did not start, so a report left as
+        # its child stays a zombie for the whole session.
+        _, kiro, hook = self.run_wrapper(
+            "chat", "--resume-id", "sess_a", expect_hook=True
+        )
+        self.assertEqual(hook, ["launch", kiro[0]])
+        parent = (self.tmp / "hook-calls.ppid").read_text()
+        self.assertNotEqual(parent, kiro[0])
+
+    def test_skips_a_directory_named_kiro_cli(self) -> None:
+        decoy = self.tmp / "decoy"
+        (decoy / "kiro-cli").mkdir(parents=True)
+        path = f"{self.wrapper}:{decoy}:{self.real}:/usr/bin:/bin"
+        result, kiro, _ = self.run_wrapper("--version", path=path)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(kiro[1:], ["--version"])
+
+    def test_does_not_launch_outside_rex_or_a_resumed_chat(self) -> None:
+        for args, token in (
+            (["chat", "--resume-id", "sess_a"], None),
+            (["chat", "--resume-id", "sess_a"], ""),
+            (["chat", "--trust-all-tools"], "t" * 22),
+            (["settings", "--resume-id", "sess_a"], "t" * 22),
+        ):
+            with self.subTest(args=args, token=token):
+                result, kiro, hook = self.run_wrapper(*args, token=token)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(kiro[1:], args)
+                self.assertEqual(hook, [])
+
+    def test_runs_without_the_hook(self) -> None:
+        (self.home / ".agents/hooks/rex-kiro.py").unlink()
+        result, kiro, _ = self.run_wrapper("chat", "--resume-id", "sess_a")
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        self.assertEqual(kiro[1:], ["chat", "--resume-id", "sess_a"])
+
+    def test_skips_itself_on_path(self) -> None:
+        link = self.tmp / "link"
+        link.mkdir()
+        (link / "kiro-cli").symlink_to(self.wrapper / "kiro-cli")
+        path = f"{self.wrapper}:{link}:{self.wrapper}:{self.real}:/usr/bin:/bin"
+        result, kiro, _ = self.run_wrapper("--version", path=path)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(kiro[1:], ["--version"])
+
+    def test_fails_without_a_real_kiro_cli(self) -> None:
+        result, kiro, _ = self.run_wrapper("chat", path=f"{self.wrapper}:/usr/bin:/bin")
+        self.assertEqual(result.returncode, 127)
+        self.assertIn("no kiro-cli found on PATH after the Rex wrapper", result.stderr)
+        self.assertEqual(kiro, [])
+
 
 FAKE_KIRO_CLI = """\
 #!/bin/sh
@@ -1104,6 +1398,7 @@ class ChezmoiIgnoreTest(unittest.TestCase):
             ".agents/hooks/rex-kiro.py",
             ".config/rex",
             ".kiro/hooks/rex-kiro.json",
+            ".local/libexec/rex-kiro",
         ):
             with self.subTest(path=path):
                 self.assertIn(path, linux)
@@ -1112,6 +1407,34 @@ class ChezmoiIgnoreTest(unittest.TestCase):
         lines = (REPO_ROOT / ".chezmoiremove").read_text().splitlines()
         self.assertIn(".kiro/hooks/otty-state.json", lines)
         self.assertIn(".kiro/hooks/otty-state.sh", lines)
+
+
+WRAPPER_PATH = 'path=("${HOME}/.local/libexec/rex-kiro" $path)'
+
+
+class RexKiroPathTest(unittest.TestCase):
+    def render(self, chezmoi: dict) -> str:
+        result = execute_template(ZPROFILE.read_text(), chezmoi)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return result.stdout
+
+    def test_wrapper_dir_comes_first_on_every_mac(self) -> None:
+        for hostname in ("youth", "7cf34ded5d65"):
+            with self.subTest(hostname=hostname):
+                text = self.render({"hostname": hostname, "os": "darwin"})
+                self.assertIn(WRAPPER_PATH, text)
+                self.assertLess(
+                    text.rindex("zprofile.post.zsh"), text.index(WRAPPER_PATH)
+                )
+                if hostname == "youth":
+                    self.assertLess(
+                        text.rindex('path=("${HOME}/.local/bin" $path)'),
+                        text.index(WRAPPER_PATH),
+                    )
+
+    def test_linux_does_not_add_the_wrapper_dir(self) -> None:
+        text = self.render({"hostname": "fox", "os": "linux"})
+        self.assertNotIn("rex-kiro", text)
 
 
 if __name__ == "__main__":
