@@ -8,7 +8,7 @@
 
 **Tech Stack:** bash、Python 3.9 互換（`/usr/bin/python3`）、chezmoi テンプレート、`unittest`。
 
-**Spec:** `docs/superpowers/specs/2026-11-29-rex-kiro-relaunch-report-design.md`
+**Spec:** `docs/superpowers/archive/specs/2026-11-29-rex-kiro-relaunch-report-design.md`
 
 ## Global Constraints
 
