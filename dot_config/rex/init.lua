@@ -18,3 +18,12 @@ rex.set("resume.trust.kiro", {
     ["-r"] = "drop",
   },
 })
+
+-- Kiro CLI enables the kitty keyboard protocol but drops its encoding of
+-- Shift+Space (CSI 32;2u), so typing a space while Shift is held does nothing.
+-- Type a literal space instead.
+-- https://github.com/kirodotdev/Kiro/issues/11002
+rex.bind("shift+space", function()
+  rex.block.call("com.superlogical.terminal", "write", { data = " " })
+  return true
+end)
