@@ -1019,11 +1019,10 @@ class RexKiroMainTest(unittest.TestCase):
 
     @unittest.skipUnless(SYSTEM_PYTHON.exists(), "needs the macOS system Python")
     def test_launch_runs_on_the_system_python(self) -> None:
-        # The sleeping child never becomes kiro-cli, so launch waits out its
-        # timeout and writes nothing.
-        child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
-        self.addCleanup(child.wait)
-        self.addCleanup(child.kill)
+        # An exited pid makes launch return at its first lookup and write
+        # nothing, so the run only proves the script loads and dispatches.
+        child = subprocess.Popen([sys.executable, "-c", "pass"])
+        child.wait()
         result = subprocess.run(
             [
                 str(SYSTEM_PYTHON),
@@ -1385,6 +1384,11 @@ class ChezmoiIgnoreTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertIn(path, linux)
 
+    def test_removes_otty_state_hooks(self) -> None:
+        lines = (REPO_ROOT / ".chezmoiremove").read_text().splitlines()
+        self.assertIn(".kiro/hooks/otty-state.json", lines)
+        self.assertIn(".kiro/hooks/otty-state.sh", lines)
+
 
 WRAPPER_PATH = 'path=("${HOME}/.local/libexec/rex-kiro" $path)'
 
@@ -1412,11 +1416,6 @@ class RexKiroPathTest(unittest.TestCase):
     def test_linux_does_not_add_the_wrapper_dir(self) -> None:
         text = self.render({"hostname": "fox", "os": "linux"})
         self.assertNotIn("rex-kiro", text)
-
-    def test_removes_otty_state_hooks(self) -> None:
-        lines = (REPO_ROOT / ".chezmoiremove").read_text().splitlines()
-        self.assertIn(".kiro/hooks/otty-state.json", lines)
-        self.assertIn(".kiro/hooks/otty-state.sh", lines)
 
 
 if __name__ == "__main__":
