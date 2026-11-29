@@ -8,7 +8,7 @@
 
 **Tech Stack:** chezmoi、Markdown（スキル）
 
-**Spec:** `docs/superpowers/specs/2026-11-29-issue-pr-format-design.md`
+**Spec:** `docs/superpowers/archive/specs/2026-11-29-issue-pr-format-design.md`
 
 ## Global Constraints
 
