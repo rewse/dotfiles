@@ -8,7 +8,7 @@
 
 **Tech Stack:** chezmoi、Markdown（スキル）
 
-**Spec:** `docs/superpowers/archive/specs/2026-11-29-issue-pr-format-design.md`
+**Spec:** `docs/superpowers/specs/2026-11-29-issue-pr-format-design.md`
 
 ## Global Constraints
 
@@ -18,7 +18,8 @@
 - `description` は発動する場面を意図の種類で書き、例文を並べない（chezmoi `AGENTS.md` の Custom skills）。
 - リポの `AGENTS.md` やリポ固有スキルが形式を定めていれば、そちらを優先する。security-findings スキルは変更しない。
 - タイトルと本文は英語。ユーザーが言語を指定したときはその言語で書き、見出しも同じ言語にする。
-- 10 行を超えるログ、コマンド出力、差分は `<details><summary>…</summary>` で畳む。Steps と After merge のコマンドは畳まない。
+- 対象は GitHub に限らない（GitLab の merge request、Jira などのチケットを含む）。
+- 10 行を超えるログ、コマンド出力、差分は畳む（GitHub と GitLab は `<details>`、ほかはそのプラットフォームの記法か添付）。Steps と After merge のコマンドは畳まない。
 - 必須の見出しは Summary（全種類）、PR の Tests と After merge。Tests と After merge は該当がなければ理由を添えて `None`、`Nothing`。
 - 見出しの順序と必須・推奨・オプションの区分は、spec の「フォーマット」節の表を正とする。
 
@@ -112,6 +113,49 @@ Step 2 と同じ 5 シナリオを、新しいサブエージェントに `~/.ag
 ```bash
 git add dot_agents/skills/issue-pr-format/SKILL.md dot_claude/skills/symlink_issue-pr-format.tmpl private_dot_kiro/skills/symlink_issue-pr-format.tmpl
 git commit -m "feat(skills): add issue-pr-format for issue and pull request bodies"
+```
+
+### Task 1b: プラットフォームを問わない形にし、複数型の Issue を確かめる
+
+Task 1 の後にユーザーが「あらゆるプラットフォームで使う」と要件を広げ、最終レビューが複数型シナリオの欠落を指摘したための追加タスク。
+
+**Files:**
+- Modify: `dot_agents/skills/issue-pr-format/SKILL.md`
+- Modify: `/tmp/issue-pr-format.BxOPIR/scenarios.md`
+
+**Interfaces:**
+- Consumes: Task 1 の `SKILL.md`
+- Produces: 同じパスの更新版
+
+- [ ] **Step 1: RED シナリオを足す**
+
+`scenarios.md` に次の 2 つを足す。
+- Scenario 6: 同じ事実（Scenario 4 の fix）を GitLab の merge request として書く。Bitbucket や Jira 相当の折りたたみ記法がない場合の扱いも見るため、Scenario 7 として Jira のチケット（Scenario 1 の不具合、ログ付き）を書く。
+- Scenario 8: fox の不具合報告と、Corporate Mac での修正作業の依頼を兼ねる Issue。
+
+- [ ] **Step 2: 現行スキルで RED を確かめる**
+
+新しいサブエージェントに現行の `SKILL.md` を読ませてシナリオ 6〜8 を書かせ、`red-6..8.md` に保存する。
+Expected: 6 か 7 で、スキルが対象外と判断する、`<details>` を Jira にそのまま使う、`Fixes #N` を GitHub 以外でそのまま使う、のいずれかが起きる。8 は見出しが混ざるかを記録する（混ざらなければ 8 は回帰テストとして扱う）。
+
+- [ ] **Step 3: `SKILL.md` を直す**
+
+- description: `Use when writing or editing the title or body of an issue, ticket, pull request, or merge request on any platform (GitHub, GitLab, Bitbucket, Jira, and similar), including bug reports, requests for someone to carry out steps, feature requests, and fix or other changes.`
+- Overview の後に、pull request は merge request を含むと 1 文で書く。
+- Fix PR の Summary: プラットフォームの closing keyword（GitHub や GitLab の `Fixes #N` など）。
+- 畳み方: GitHub と GitLab は `<details>`、それ以外はそのプラットフォームの折りたたみ記法（Jira の `{expand}` など）、なければログを添付して決め手の行だけを本文に書く。
+- Precedence の Dependabot の例に Renovate を足す。
+
+- [ ] **Step 4: GREEN を確かめる**
+
+シナリオ 6〜8 を直した `SKILL.md` で書かせ `with-6..8.md` に保存し、シナリオ 1〜5 から 4 を回帰として再実行する。
+Expected: 6 は見出しが Fix PR の型で `Fixes`/`Closes` を GitLab の書き方で使う。7 は `<details>` を使わず Jira の記法か添付にする。8 は一つの型の見出しだけを使う。4 は Task 1 と同じ合格条件を満たす。
+
+- [ ] **Step 5: コミットする**
+
+```bash
+git add dot_agents/skills/issue-pr-format/SKILL.md
+git commit -m "feat(skills): apply issue-pr-format on any issue or code review platform"
 ```
 
 ### Task 2: 検証して PR にする
