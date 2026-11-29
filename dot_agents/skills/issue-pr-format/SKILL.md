@@ -1,6 +1,6 @@
 ---
 name: issue-pr-format
-description: Use when writing or editing the title or body of a GitHub issue or pull request in any repository, including bug reports, requests for someone to carry out steps, feature requests, and fix or other pull requests.
+description: Use when writing or editing the title or body of an issue, ticket, pull request, or merge request on any platform (GitHub, GitLab, Bitbucket, Jira, and similar), including bug reports, requests for someone to carry out steps, feature requests, and fix or other changes.
 ---
 
 # Issue and Pull Request Format
@@ -9,10 +9,12 @@ description: Use when writing or editing the title or body of a GitHub issue or 
 
 Every issue and pull request body follows one of five types below: the headings in the order shown, at the level shown. The Summary alone lets a reader decide from a list or a notification; the sections after it come in the order the reader needs them.
 
+The types apply on every platform. "Issue" includes tickets, and "pull request" or "PR" includes merge requests. Write the headings in the platform's markup, such as `##` in Markdown or `h2.` in Jira.
+
 ## Precedence
 
 - When the repository's `AGENTS.md` or a repository-specific skill defines a format, follow it instead.
-- Leave bodies that a tool generates or owns, such as Dependabot pull requests or issues a sync job rewrites, as they are.
+- Leave bodies that a tool generates or owns, such as Dependabot or Renovate pull requests or issues a sync job rewrites, as they are.
 - When editing an existing body, change only the part the request concerns. Convert it to these types only when asked.
 
 ## Language
@@ -29,7 +31,7 @@ Write the title and body in English. When the user names a language, write both 
 | Pull request that fixes a bug | Fix PR |
 | Any other pull request (feat, refactor, docs, dependencies) | Other PR |
 
-When an issue fits two kinds, choose the one that matches its main purpose and put the other facts in that type's sections. Title a pull request as a Conventional Commits subject.
+When an issue fits two kinds, choose the one that matches its main purpose and use its sections. When the other kind's facts fit none of them, add that kind's sections after the last one, in that kind's order: a bug that also needs someone to run a step ends with Steps and Done when. Title a pull request as a Conventional Commits subject.
 
 ## Section levels
 
@@ -82,7 +84,7 @@ Use these exact headings, in this order.
 
 | Heading | Level | Content |
 |---|---|---|
-| Summary | Required | What it fixes and why; `Fixes #N` when there is an issue |
+| Summary | Required | What it fixes and why; the platform's closing keyword when there is an issue, such as `Fixes #N` on GitHub and GitLab |
 | Expected | Recommended | As in Bug; one line when an issue holds the details |
 | Actual | Recommended | As in Bug; one line when an issue holds the details |
 | Frequency | Optional | As in Bug |
@@ -110,5 +112,5 @@ Limitations follows Changes and Not verified follows Tests, because each is judg
 ## Writing rules
 
 - Give enough context that the body still makes sense when its links no longer open.
-- Fold logs, command output, and diffs longer than 10 lines in `<details><summary>…</summary>`, with the summary naming what is inside. Keep the short description and the decisive lines outside the fold.
+- Fold logs, command output, and diffs longer than 10 lines, with the fold's label naming what is inside. Use `<details><summary>…</summary>` on GitHub and GitLab, and the platform's own collapsible markup elsewhere, such as `{expand:…}` in Jira. Where the platform has none, attach the full output and quote only the decisive lines in the body. Keep the short description and the decisive lines outside the fold.
 - Never fold the commands in Steps or After merge, whatever their length.
