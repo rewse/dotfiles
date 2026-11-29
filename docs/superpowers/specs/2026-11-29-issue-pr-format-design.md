@@ -103,7 +103,7 @@
 
 以下は Kiro の判断として決めたもので、計画で変えてよい。
 
-- スキル名は `pr-issue-format` とし、`dot_agents/skills/pr-issue-format/SKILL.md` に置き、`dot_claude/skills/` と `private_dot_kiro/skills/` にシンボリックリンクを足す。
+- スキル名は `issue-pr-format` とし、`dot_agents/skills/issue-pr-format/SKILL.md` に置き、`dot_claude/skills/` と `private_dot_kiro/skills/` にシンボリックリンクを足す。
 - `description` は PR や Issue の本文・タイトルを書く、作る、直す場面を意図の種類で列挙する。
 - 本文の言語は英語を既定にする（既存の PR と Issue がすべて英語で、公開文書の既定も英語のため）。
 - PR タイトルは既存ルールどおり Conventional Commits にする旨をスキルから参照する。
