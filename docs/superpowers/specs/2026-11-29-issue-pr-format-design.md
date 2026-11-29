@@ -94,6 +94,7 @@
 
 ### 共通の書き方
 
+- タイトルと本文は英語で書く。ユーザーが言語を指定したときはその言語で書き、見出しも同じ言語にする。
 - Summary だけで、一覧や通知から判断できるようにする。
 - リンク先が将来見られなくなっても本文だけで理解できるだけの文脈を書く。
 - Limitations と Not verified を分けるのは、読む人の行動が違うため（前者は受け入れるか判断し、後者は確かめに行く）。
@@ -103,8 +104,7 @@
 
 以下は Kiro の判断として決めたもので、計画で変えてよい。
 
-- スキル名は `issue-pr-format` とし、`dot_agents/skills/issue-pr-format/SKILL.md` に置き、`dot_claude/skills/` と `private_dot_kiro/skills/` にシンボリックリンクを足す。
+- スキルは `dot_agents/skills/issue-pr-format/SKILL.md` に置き、`dot_claude/skills/` と `private_dot_kiro/skills/` にシンボリックリンクを足す（スキル名 `issue-pr-format` はユーザーが決めた）。
 - `description` は PR や Issue の本文・タイトルを書く、作る、直す場面を意図の種類で列挙する。
-- 本文の言語は英語を既定にする（既存の PR と Issue がすべて英語で、公開文書の既定も英語のため）。
 - PR タイトルは既存ルールどおり Conventional Commits にする旨をスキルから参照する。
 - security-findings スキルの形式は変更しない。
