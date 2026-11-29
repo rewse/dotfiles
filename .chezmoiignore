@@ -26,6 +26,7 @@ git
 .kiro/hooks/otty-kiro.json
 .kiro/hooks/rex-kiro.json
 .kiro/skills/obsidian-ops
+.local/libexec/rex-kiro
 git
 Library
 {{- end }}

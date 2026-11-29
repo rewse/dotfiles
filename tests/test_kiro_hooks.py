@@ -17,6 +17,7 @@ import time
 import unittest
 import unittest.mock
 
+from chezmoi_template import execute_template
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 ENFORCE_UV = REPO_ROOT / "dot_agents/hooks/executable_enforce-uv.sh"
 JAPANESE_GUARD_KIRO = REPO_ROOT / "dot_agents/hooks/executable_japanese-guard-kiro.py"
@@ -28,6 +29,7 @@ HOOKS_DIR = REPO_ROOT / "private_dot_kiro/hooks"
 CHEZMOIIGNORE = REPO_ROOT / ".chezmoiignore"
 SYSTEM_PYTHON = pathlib.Path("/usr/bin/python3")
 ZSHRC = REPO_ROOT / "dot_zshrc.tmpl"
+ZPROFILE = REPO_ROOT / "dot_zprofile.tmpl"
 
 SESSION_ID = "sess_test"
 GUARD_STUB = """\
@@ -1378,9 +1380,38 @@ class ChezmoiIgnoreTest(unittest.TestCase):
             ".agents/hooks/rex-kiro.py",
             ".config/rex",
             ".kiro/hooks/rex-kiro.json",
+            ".local/libexec/rex-kiro",
         ):
             with self.subTest(path=path):
                 self.assertIn(path, linux)
+
+
+WRAPPER_PATH = 'path=("${HOME}/.local/libexec/rex-kiro" $path)'
+
+
+class RexKiroPathTest(unittest.TestCase):
+    def render(self, chezmoi: dict) -> str:
+        result = execute_template(ZPROFILE.read_text(), chezmoi)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return result.stdout
+
+    def test_wrapper_dir_comes_first_on_every_mac(self) -> None:
+        for hostname in ("youth", "7cf34ded5d65"):
+            with self.subTest(hostname=hostname):
+                text = self.render({"hostname": hostname, "os": "darwin"})
+                self.assertIn(WRAPPER_PATH, text)
+                self.assertLess(
+                    text.rindex("zprofile.post.zsh"), text.index(WRAPPER_PATH)
+                )
+                if hostname == "youth":
+                    self.assertLess(
+                        text.rindex('path=("${HOME}/.local/bin" $path)'),
+                        text.index(WRAPPER_PATH),
+                    )
+
+    def test_linux_does_not_add_the_wrapper_dir(self) -> None:
+        text = self.render({"hostname": "fox", "os": "linux"})
+        self.assertNotIn("rex-kiro", text)
 
     def test_removes_otty_state_hooks(self) -> None:
         lines = (REPO_ROOT / ".chezmoiremove").read_text().splitlines()
