@@ -20,7 +20,7 @@
 - `insteadOf` は darwin の描画だけ: `[url "https://github.com/"]` の `insteadOf = git@github.com:`。
 - hotel の root 用の鍵: `/root/.ssh/id_ed25519_primary`。fox 側の制限は `from="192.168.0.40",restrict`。hotel のスクリプトの ssh には `-i`、`-o IdentitiesOnly=yes`、`-o AddressFamily=inet` を付ける。hotel は fox に IPv6 でも届き、IPv6 のプレフィックスは ISP から変わりうるので、IPv4 に固定して `from=` を 1 つのアドレスで書く。
 - stock-price-fetcher の deploy key: fox の `/root/.ssh/id_ed25519_stock_price_fetcher`、GitHub では読み取り専用。
-- 外への書き込み（GitHub への鍵の登録と削除、push、プルリクエストのマージ、UniFi の設定）は、その都度ユーザーに確認してから行う。
+- 外への書き込み（GitHub への鍵の登録と削除、push、プルリクエストのマージ）は、その都度ユーザーに確認してから行う。
 - 新しい鍵を足して確かめる前に、古い鍵を外さない。Task 2 と Task 3 の確認が済むまで、chezmoi で `id_rsa` を消さない（Task 6）。
 - 検証: chezmoi は `uv run python -m unittest discover -s tests` と `uvx pre-commit run --all-files`。ansible-playbooks は `uv run --with pytest --with ansible-core pytest tests` と `uvx --with pre-commit-uv==4.3.0 pre-commit@4.6.2 run --all-files --show-diff-on-failure`。
 
@@ -86,9 +86,9 @@ Expected: 3 つとも終了コード 0。それぞれ `user | Write authorized_k
 Run（ホストごと）: `ssh -o IdentitiesOnly=yes -i "$RUN/id_ed25519.pub" <host> true`
 Expected: 3 台とも終了コード 0。
 
-- [ ] **Step 8: ユーザーに sierra の鍵を足してもらう**
+- [ ] **Step 8: sierra の root に鍵を足す**
 
-UniFi の Control Plane > Console > SSH の鍵に `$RUN/id_ed25519.pub` を足してもらう。
+sierra の鍵は UniFi の設定ではなく、手で置いた `/root/.ssh/authorized_keys` にある。Step 6 と同じ方法で、控え（`/root/.ssh/authorized_keys.rsa-migration`）を取ってから足す。
 
 Run: `ssh -o IdentitiesOnly=yes -i "$RUN/id_ed25519.pub" sierra true`
 Expected: 終了コード 0。
@@ -717,14 +717,16 @@ Expected: 3 つとも終了コード 0。差分は RSA の 1 行が消えるだ�
 Run: `ssh -o IdentitiesOnly=yes -i "$RUN/id_ed25519.pub" youth true`
 Expected: 終了コード 0。
 
-- [ ] **Step 4: ユーザーに GitHub と sierra の RSA 鍵を消してもらう**
+- [ ] **Step 4: sierra と alfa の root から RSA 鍵を外し、ユーザーに GitHub の RSA 鍵を消してもらう**
 
-GitHub の Settings > SSH and GPG keys と、UniFi の SSH 鍵の設定。
+既存のセッションを 1 本開いたまま、sierra の `/root/.ssh/authorized_keys` から RSA 鍵の行を消す。alfa の `/root/.ssh/authorized_keys` にある RSA 鍵の行（cloud-init が置いた、ubuntu でログインするよう促す `command=` 付きの行）も消す。GitHub の Settings > SSH and GPG keys の RSA 鍵は、ユーザーに消してもらう。
 
 Run: `ssh -o IdentitiesOnly=yes -i "$RUN/id_ed25519.pub" sierra true && ssh -T git@github.com`
 Expected: sierra は終了コード 0、GitHub は `Hi rewse!`。
 
 - [ ] **Step 5: 控えのファイルを消し、ユーザーに 1Password の `id_rsa` をアーカイブしてもらう**
 
-Run（ホストごと）: `ssh <host> 'sudo rm /home/ubuntu/.ssh/authorized_keys.rsa-migration'`、`command rm -r "$RUN"`
+`$RUN` が再起動などで消えていたら、`mktemp -d /tmp/ssh-ed25519.XXXXXX` で作り直し、`op read "op://chezmoi/id_ed25519/public key"` で公開鍵を書き直す。
+
+Run（fox、hotel、alfa）: `ssh <host> 'sudo rm /home/ubuntu/.ssh/authorized_keys.rsa-migration'`、`ssh sierra 'rm /root/.ssh/authorized_keys.rsa-migration'`、`command rm -r "$RUN"`
 Expected: どれも終了コード 0。

@@ -44,7 +44,7 @@ Mac（youth と corporate Mac）は今も 1Password の SSH エージェント�
 - 1Password のエージェントは、鍵を使うたびに Mac の画面で承認を求める。
 - fox、hotel、alfa の tats の `authorized_keys` は、ansible の ubuntu ロール（`user` コンポーネント）が `/home/ubuntu/.ssh/authorized_keys` をコピーし、`ubuntu_admin_extra_authorized_keys` を続けて書いたものである。ubuntu の `authorized_keys` はリポジトリの管理外にある。
 - alfa はインターネットから直接入れず、家の外からは Session Manager を経由する（`ssh/config.tmpl` の `Match host alfa.rewse.jp`）。
-- sierra（UDM）には root で入る。鍵は UniFi の設定で登録する。
+- sierra（UDM）には root で入る。鍵は手で置いた `/root/.ssh/authorized_keys` にあり、ファームウェアの更新をまたいで残っている。
 - youth の `authorized_keys` には、ansible の `darwin_sshd_authorized_keys`（`inventory/group_vars/darwin_personal/darwin.yml`）で Rex の鍵が足されている。今ある RSA の鍵はこの変数の外で入っている。
 - hotel の自動処理は fox で sudo も使う（`homeassistant-failback`）。そのため fox 側で `command=` を使って実行できるコマンドまで絞ることはできない。
 - ホスト上の処理は Ansible で管理されており、Ansible の外で入れた cron やスクリプトはない（ユーザーに確認済み）。
@@ -102,7 +102,8 @@ iPhone から youth の Rex サーバーに入ったときに push できない�
 | GitHub（認証用） | Settings の SSH keys に手で登録する | 同じ画面で RSA 鍵を消す |
 | fox、hotel、alfa の ubuntu | `/home/ubuntu/.ssh/authorized_keys` に手で足す | 同じファイルから RSA 鍵の行を手で消す |
 | fox、hotel、alfa の tats | ubuntu の分を直したあと、ubuntu ロールの `ubuntu_user` タグで各 playbook を流す | 同じ |
-| sierra の root | UniFi の SSH 鍵の設定に手で足す | 同じ画面で RSA 鍵を消す |
+| sierra の root | `/root/.ssh/authorized_keys` に手で足す | 同じファイルから RSA 鍵の行を手で消す |
+| alfa の root | なし（cloud-init が置いた、ubuntu でのログインを促す行だけがある） | RSA 鍵の行を手で消す |
 | youth の tats | ansible-playbooks の `darwin_sshd_authorized_keys` に足して、`darwin_sshd` タグで流す | `~/.ssh/authorized_keys` から RSA 鍵の行を手で消す |
 
 ## 確かめること
