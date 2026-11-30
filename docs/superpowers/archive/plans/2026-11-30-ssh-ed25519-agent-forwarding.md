@@ -8,7 +8,7 @@
 
 **Tech Stack:** chezmoi テンプレート、OpenSSH クライアント設定、1Password SSH エージェント、git の `url.<base>.insteadOf`、Ansible（`community.crypto.openssh_keypair`、`ansible.builtin.git`）、unittest（chezmoi）、pytest（ansible-playbooks）。
 
-**Spec:** `docs/superpowers/specs/2026-11-30-ssh-ed25519-agent-forwarding-design.md`（chezmoi）
+**Spec:** `docs/superpowers/archive/specs/2026-11-30-ssh-ed25519-agent-forwarding-design.md`（chezmoi）
 
 ## Global Constraints
 
