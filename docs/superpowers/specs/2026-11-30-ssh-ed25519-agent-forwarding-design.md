@@ -115,6 +115,17 @@ iPhone から youth の Rex サーバーに入ったときに push できない�
 - Mac の Rex クライアントから fox、hotel、alfa の Rex サーバーに入ったとき、その中のシェルからエージェントを使えるかどうか。Rex は `ssh -L` で Rex サーバーのソケットを転送し、シェルは systemd のユーザーサービスとして動く Rex サーバーが起動する。SSH の接続についてくる `SSH_AUTH_SOCK` は、そのままではシェルに届かない。
 - htch-runtime に `~/.ssh/id_rsa` が実際にあるかどうか。あれば、chezmoi の適用で消えたことを確かめる。
 
+## 確かめた結果
+
+実装の途中で次のことを確かめた。
+
+- 1Password が承認を覚えている間は、転送したエージェントへの要求で Mac に承認が出ない。そのため、Mac から入っている間に転送先の root が鍵を使っても気づけない。ユーザーはこれを受け入れ、承認の設定は変えないことにした。ホストに置いた秘密鍵が漏れると全部に入れる状態をなくす、という目的はこれと関係なく満たされる。
+- 画面をロックした youth の Rex サーバーの中から、承認なしで HTTPS の push が通る。
+- corporate Mac の gh は github.com にログインしている。
+- Mac の Rex クライアントから入った fox の Rex サーバーのシェルでも、転送したエージェントの鍵が見える。`~/.ssh/rc` の対処は要らない。
+- sierra の鍵は UniFi の設定ではなく、手で置いた `/root/.ssh/authorized_keys` に入っている。
+- fox の root のログインシェルが `/etc/passwd` で相対パスの `zsh` になっており、Rex が置く `/etc/ssh/ssh_config.d/50-rex.conf` の `Match exec` と重なって、root の ssh がすべて失敗していた。chezmoi が保守するのは zsh の設定だけなので、ユーザーの判断で fox、hotel、alfa の root のシェルを ubuntu ロールで `/usr/bin/zsh` にそろえた。
+
 ## 作る人に任せること
 
 - テストの書き方と、テストのファイルの分け方。
