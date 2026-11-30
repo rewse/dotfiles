@@ -30,4 +30,4 @@
 #  https://developer.1password.com/docs/ssh/agent/config
 [[ssh-keys]]
 vault = "chezmoi"
-item = "id_rsa"
+item = "id_ed25519"

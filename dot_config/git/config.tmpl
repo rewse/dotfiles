@@ -27,6 +27,12 @@
 [credential "https://gist.github.com"]
     helper =
     helper = !gh auth git-credential
+{{ if eq .chezmoi.os "darwin" -}}
+# The Macs reach GitHub over HTTPS with gh's token, which needs no 1Password
+# approval, so pushes also work when nobody is at the screen (Rex from a phone).
+[url "https://github.com/"]
+    insteadOf = git@github.com:
+{{ end -}}
 [init]
     defaultBranch = main
 [pull]

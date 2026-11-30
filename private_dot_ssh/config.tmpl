@@ -30,6 +30,9 @@ Host github.com
 Host alfa alfa.rewse.jp
   HostName alfa.rewse.jp
   User tats
+{{- if eq .chezmoi.os "darwin" }}
+  ForwardAgent yes
+{{- end }}
 
 # Tunnels through alfa, opened with `ssh -N <alias>`. Only these aliases
 # forward ports, so Ansible and ordinary logins to alfa leave the local ports
@@ -58,15 +61,23 @@ Match host alfa.rewse.jp !exec "nc -z -G 2 %h %p >/dev/null 2>&1"
   ProxyCommand aws ssm start-session --profile alfa-ssm --region ap-northeast-1 --target i-01abb0709bf742574 --document-name AWS-StartSSHSession --parameters portNumber=%p
 {{- end }}
 
+# The servers hold no personal key. The Macs forward the 1Password agent to
+# them, and from there ssh reaches GitHub and the other servers with it.
 Host fox fox.rewse.jp
   HostName fox.rewse.jp
   User tats
   Port 11022
+{{- if eq .chezmoi.os "darwin" }}
+  ForwardAgent yes
+{{- end }}
 
 Host hotel hotel.rewse.jp
   HostName hotel.rewse.jp
   User tats
   Port 21022
+{{- if eq .chezmoi.os "darwin" }}
+  ForwardAgent yes
+{{- end }}
 
 Host sierra sierra.rewse.jp
   HostName sierra.rewse.jp

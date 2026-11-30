@@ -137,5 +137,48 @@ class SshSessionManagerFallbackTest(unittest.TestCase):
                 )
 
 
+MANAGED_SERVERS = (
+    "fox",
+    "fox.rewse.jp",
+    "hotel",
+    "hotel.rewse.jp",
+    "alfa",
+    "alfa.rewse.jp",
+)
+OTHER_HOSTS = (
+    "github.com",
+    "sierra",
+    "youth",
+    "alfa-vnc",
+    "alfa-rewse-pg",
+    "alfa-northwind",
+    "example.com",
+)
+
+
+@unittest.skipUnless(SSH and shutil.which("chezmoi"), "needs ssh and chezmoi")
+class SshAgentForwardingTest(unittest.TestCase):
+    def render(self, chezmoi_data: dict[str, str]) -> RenderedSshConfig:
+        rendered = RenderedSshConfig(chezmoi_data)
+        self.addCleanup(rendered.cleanup)
+        return rendered
+
+    def test_agent_is_forwarded_only_to_the_managed_servers(self) -> None:
+        rendered = self.render({"os": "darwin", "hostname": "test"})
+        for host in MANAGED_SERVERS:
+            with self.subTest(host=host):
+                self.assertEqual(rendered.options(host, "forwardagent"), {"yes"})
+        for host in OTHER_HOSTS:
+            with self.subTest(host=host):
+                self.assertEqual(rendered.options(host, "forwardagent"), {"no"})
+
+    def test_linux_hosts_forward_no_agent(self) -> None:
+        for hostname in ("fox", "htch-runtime"):
+            rendered = self.render({"os": "linux", "hostname": hostname})
+            for host in MANAGED_SERVERS:
+                with self.subTest(hostname=hostname, host=host):
+                    self.assertEqual(rendered.options(host, "forwardagent"), {"no"})
+
+
 if __name__ == "__main__":
     unittest.main()
