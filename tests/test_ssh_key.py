@@ -63,5 +63,47 @@ class SshKeyTest(unittest.TestCase):
         )
 
 
+def rendered_lines(name: str, chezmoi_data: dict[str, str]) -> list[str]:
+    rendered = chezmoi_template.execute_template(
+        (REPO_ROOT / name).read_text(), chezmoi_data
+    )
+    if rendered.returncode != 0:
+        raise AssertionError(rendered.stderr)
+    return rendered.stdout.splitlines()
+
+
+KEY_FILES = (".ssh/id_rsa", ".ssh/id_rsa.pub")
+
+
+class PersonalKeyFileTest(unittest.TestCase):
+    def test_no_source_writes_the_private_key(self) -> None:
+        self.assertFalse(
+            (REPO_ROOT / "private_dot_ssh" / "private_id_rsa.tmpl").exists()
+        )
+        self.assertFalse((REPO_ROOT / "private_dot_ssh" / "id_rsa.pub.tmpl").exists())
+
+    @unittest.skipUnless(shutil.which("chezmoi"), "needs chezmoi")
+    def test_linux_hosts_remove_the_deployed_key_files(self) -> None:
+        for hostname in ("fox", "htch-runtime"):
+            lines = rendered_lines(
+                ".chezmoiremove",
+                {"os": "linux", "hostname": hostname, "homeDir": "/home/test"},
+            )
+            for path in KEY_FILES:
+                with self.subTest(hostname=hostname, path=path):
+                    self.assertIn(path, lines)
+
+    # The Macs never got these files from chezmoi, so a key file there is the
+    # user's own.
+    @unittest.skipUnless(shutil.which("chezmoi"), "needs chezmoi")
+    def test_macs_keep_their_local_key_files(self) -> None:
+        data = {"os": "darwin", "hostname": "youth", "homeDir": "/Users/test"}
+        for name in (".chezmoiremove", ".chezmoiignore"):
+            lines = rendered_lines(name, data)
+            for path in KEY_FILES:
+                with self.subTest(name=name, path=path):
+                    self.assertNotIn(path, lines)
+
+
 if __name__ == "__main__":
     unittest.main()

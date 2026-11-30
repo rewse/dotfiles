@@ -31,3 +31,10 @@
 {{- if ne .chezmoi.hostname "7cf34ded5d65" }}
 .config/environment/gitlab.sh
 {{- end }}
+
+# Linux hosts borrow the 1Password key from the Macs by agent forwarding. The
+# Macs never got these files from chezmoi, so a copy there is the user's own.
+{{- if ne .chezmoi.os "darwin" }}
+.ssh/id_rsa
+.ssh/id_rsa.pub
+{{- end }}
