@@ -46,7 +46,8 @@ class SshKeyTest(unittest.TestCase):
     def test_agent_offers_only_the_ed25519_key(self) -> None:
         agent = tomllib.loads(AGENT.read_text())
         self.assertEqual(
-            agent["ssh-keys"], [{"vault": "chezmoi", "item": "id_ed25519"}]
+            agent["ssh-keys"],
+            [{"vault": "chezmoi", "item": "ejkfo4r2wb45tll2zyllwnavnq"}],
         )
 
     @unittest.skipUnless(shutil.which("chezmoi"), "needs chezmoi")
