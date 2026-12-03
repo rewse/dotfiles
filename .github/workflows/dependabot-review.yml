@@ -26,8 +26,8 @@ jobs:
       statuses: read
     steps:
       - name: Review the Dependabot PR
-        uses: rewse/actions/dependabot-review@7b571aa890f871ca5397fdf838d1a24cf020417b  # v1.1.14
+        uses: rewse/actions/dependabot-review@ca60a8ca0b7b8d26b76e822164f2ad7280080ac7  # v2.0.0
         with:
           app-client-id: ${{ secrets.DEPENDABOT_APP_CLIENT_ID }}
           app-private-key: ${{ secrets.DEPENDABOT_APP_PRIVATE_KEY }}
-          kiro-api-key: ${{ secrets.KIRO_API_KEY }}
+          bedrock-api-key: ${{ secrets.BEDROCK_API_KEY }}
