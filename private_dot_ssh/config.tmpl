@@ -13,12 +13,23 @@ Host *
   # first value it reads, so this list of post-quantum hybrids wins. OpenSSH
   # before 9.9 knows sntrup761 only by its @openssh.com name.
   KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com
+  # 256-bit elliptic curves are flagged by the NSA's December 2026 advisory, so
+  # hosts prove themselves with their RSA keys until ML-DSA host keys arrive.
+{{- if eq .chezmoi.hostname "7cf34ded5d65" }}
+  # Work hosts are not known to have RSA host keys, so RSA only goes first.
+  HostKeyAlgorithms ^rsa-sha2-512,rsa-sha2-256
+{{- else }}
+  HostKeyAlgorithms rsa-sha2-512,rsa-sha2-256
+{{- end }}
 {{- end }}
 
 {{ if eq .chezmoi.hostname "htch-runtime" }}
 # known_hosts is kept under /home/hatch (durable across VM replacements).
 # /root/.ssh/known_hosts is ephemeral because exec runs as root.
 UserKnownHostsFile /home/hatch/.ssh/known_hosts
+# 256-bit elliptic curves are flagged by the NSA's December 2026 advisory, so
+# hosts prove themselves with their RSA keys until ML-DSA host keys arrive.
+HostKeyAlgorithms rsa-sha2-512,rsa-sha2-256
 
 # Muse runs on this host. These entries precede the shared ones
 # below because ssh uses the first obtained value for each parameter.
@@ -26,17 +37,17 @@ Host fox fox.rewse.jp
   HostName fox.rewse.jp
   User muse
   Port 11022
-  IdentityFile /home/hatch/.ssh/id_ed25519
+  IdentityFile /home/hatch/.ssh/id_rsa
 
 Host hotel hotel.rewse.jp
   HostName hotel.rewse.jp
   User muse
   Port 21022
-  IdentityFile /home/hatch/.ssh/id_ed25519
+  IdentityFile /home/hatch/.ssh/id_rsa
 
 Host github.com
   User git
-  IdentityFile /home/hatch/.ssh/id_ed25519
+  IdentityFile /home/hatch/.ssh/id_rsa
 {{- end }}
 
 Host alfa alfa.rewse.jp

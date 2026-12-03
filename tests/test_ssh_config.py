@@ -229,5 +229,50 @@ class SshKexTest(unittest.TestCase):
         self.assertNotEqual(rendered.options("fox", "kexalgorithms"), PQ_KEX)
 
 
+RSA_HOST_KEYS = {"rsa-sha2-512,rsa-sha2-256"}
+
+
+@unittest.skipUnless(SSH and shutil.which("chezmoi"), "needs ssh and chezmoi")
+class SshRsaTest(unittest.TestCase):
+    def render(self, chezmoi_data: dict[str, str]) -> RenderedSshConfig:
+        rendered = RenderedSshConfig(chezmoi_data)
+        self.addCleanup(rendered.cleanup)
+        return rendered
+
+    def test_macs_use_rsa_host_keys(self) -> None:
+        rendered = self.render({"os": "darwin", "hostname": "test"})
+        for host in MANAGED_SERVERS + OTHER_HOSTS:
+            for reachable in (True, False):
+                with self.subTest(host=host, reachable=reachable):
+                    self.assertEqual(
+                        rendered.options(
+                            host, "hostkeyalgorithms", reachable=reachable
+                        ),
+                        RSA_HOST_KEYS,
+                    )
+
+    # Work hosts are not known to have RSA host keys, so they only go first.
+    def test_business_mac_prefers_rsa_host_keys(self) -> None:
+        rendered = self.render({"os": "darwin", "hostname": "7cf34ded5d65"})
+        for host in ("fox", "github.com", "ssh.gitlab.aws.dev", "git.amazon.com"):
+            with self.subTest(host=host):
+                (value,) = rendered.options(host, "hostkeyalgorithms")
+                names = value.split(",")
+                self.assertEqual(names[:2], ["rsa-sha2-512", "rsa-sha2-256"])
+                self.assertIn("ssh-ed25519", names)
+
+    def test_muse_uses_its_rsa_key_and_rsa_host_keys(self) -> None:
+        rendered = self.render({"os": "linux", "hostname": "htch-runtime"})
+        for host in ("fox", "hotel", "github.com"):
+            with self.subTest(host=host):
+                self.assertEqual(
+                    rendered.options(host, "identityfile"),
+                    {"/home/hatch/.ssh/id_rsa"},
+                )
+                self.assertEqual(
+                    rendered.options(host, "hostkeyalgorithms"), RSA_HOST_KEYS
+                )
+
+
 if __name__ == "__main__":
     unittest.main()
