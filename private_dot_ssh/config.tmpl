@@ -33,21 +33,22 @@ HostKeyAlgorithms rsa-sha2-512,rsa-sha2-256
 
 # Muse runs on this host. These entries precede the shared ones
 # below because ssh uses the first obtained value for each parameter.
+# The key is not named id_rsa, which .chezmoiremove deletes on Linux hosts.
 Host fox fox.rewse.jp
   HostName fox.rewse.jp
   User muse
   Port 11022
-  IdentityFile /home/hatch/.ssh/id_rsa
+  IdentityFile /home/hatch/.ssh/id_rsa_muse
 
 Host hotel hotel.rewse.jp
   HostName hotel.rewse.jp
   User muse
   Port 21022
-  IdentityFile /home/hatch/.ssh/id_rsa
+  IdentityFile /home/hatch/.ssh/id_rsa_muse
 
 Host github.com
   User git
-  IdentityFile /home/hatch/.ssh/id_rsa
+  IdentityFile /home/hatch/.ssh/id_rsa_muse
 {{- end }}
 
 Host alfa alfa.rewse.jp

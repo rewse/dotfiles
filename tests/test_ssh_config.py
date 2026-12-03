@@ -261,13 +261,15 @@ class SshRsaTest(unittest.TestCase):
                 self.assertEqual(names[:2], ["rsa-sha2-512", "rsa-sha2-256"])
                 self.assertIn("ssh-ed25519", names)
 
+    # .chezmoiremove deletes ~/.ssh/id_rsa on Linux hosts, so Muse's key must
+    # not use that name.
     def test_muse_uses_its_rsa_key_and_rsa_host_keys(self) -> None:
         rendered = self.render({"os": "linux", "hostname": "htch-runtime"})
         for host in ("fox", "hotel", "github.com"):
             with self.subTest(host=host):
                 self.assertEqual(
                     rendered.options(host, "identityfile"),
-                    {"/home/hatch/.ssh/id_rsa"},
+                    {"/home/hatch/.ssh/id_rsa_muse"},
                 )
                 self.assertEqual(
                     rendered.options(host, "hostkeyalgorithms"), RSA_HOST_KEYS
