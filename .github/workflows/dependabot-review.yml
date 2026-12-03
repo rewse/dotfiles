@@ -26,7 +26,7 @@ jobs:
       statuses: read
     steps:
       - name: Review the Dependabot PR
-        uses: rewse/actions/dependabot-review@b06697c94c0963f81fe1d00c0414548c76f93330  # v1.1.13
+        uses: rewse/actions/dependabot-review@7b571aa890f871ca5397fdf838d1a24cf020417b  # v1.1.14
         with:
           app-client-id: ${{ secrets.DEPENDABOT_APP_CLIENT_ID }}
           app-private-key: ${{ secrets.DEPENDABOT_APP_PRIVATE_KEY }}
