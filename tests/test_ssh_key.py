@@ -43,11 +43,11 @@ def insteadof(chezmoi_data: dict[str, str]) -> str:
 
 
 class SshKeyTest(unittest.TestCase):
-    def test_agent_offers_only_the_ed25519_key(self) -> None:
+    def test_agent_offers_the_rsa_key_first(self) -> None:
         agent = tomllib.loads(AGENT.read_text())
         self.assertEqual(
-            agent["ssh-keys"],
-            [{"vault": "chezmoi", "item": "ejkfo4r2wb45tll2zyllwnavnq"}],
+            agent["ssh-keys"][0],
+            {"vault": "chezmoi", "item": "p3c4omb6bczn6d2uubvu453yxi"},
         )
 
     @unittest.skipUnless(shutil.which("chezmoi"), "needs chezmoi")
