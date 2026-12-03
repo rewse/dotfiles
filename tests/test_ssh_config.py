@@ -180,5 +180,54 @@ class SshAgentForwardingTest(unittest.TestCase):
                     self.assertEqual(rendered.options(host, "forwardagent"), {"no"})
 
 
+PQ_KEX = {
+    "mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com"
+}
+
+
+@unittest.skipUnless(SSH and shutil.which("chezmoi"), "needs ssh and chezmoi")
+class SshKexTest(unittest.TestCase):
+    def render(self, chezmoi_data: dict[str, str]) -> RenderedSshConfig:
+        rendered = RenderedSshConfig(chezmoi_data)
+        self.addCleanup(rendered.cleanup)
+        return rendered
+
+    # macOS's /etc/ssh/crypto.conf puts ecdh-sha2-nistp256 first, and ssh takes
+    # the first value it reads, so every host must get the setting from here.
+    def test_macs_use_only_post_quantum_kex(self) -> None:
+        rendered = self.render({"os": "darwin", "hostname": "test"})
+        for host in MANAGED_SERVERS + OTHER_HOSTS:
+            for reachable in (True, False):
+                with self.subTest(host=host, reachable=reachable):
+                    self.assertEqual(
+                        rendered.options(host, "kexalgorithms", reachable=reachable),
+                        PQ_KEX,
+                    )
+
+    def test_business_mac_uses_only_post_quantum_kex(self) -> None:
+        rendered = self.render({"os": "darwin", "hostname": "7cf34ded5d65"})
+        for host in MANAGED_SERVERS + OTHER_HOSTS + ("ssh.gitlab.aws.dev",):
+            with self.subTest(host=host):
+                self.assertEqual(rendered.options(host, "kexalgorithms"), PQ_KEX)
+
+    # git.amazon.com offers no hybrid; P-521 and P-384 are the curves the NSA's
+    # December 2026 advisory leaves unflagged.
+    def test_git_amazon_falls_back_to_large_nist_curves(self) -> None:
+        rendered = self.render({"os": "darwin", "hostname": "7cf34ded5d65"})
+        (pq,) = PQ_KEX
+        self.assertEqual(
+            rendered.options("git.amazon.com", "kexalgorithms"),
+            {pq + ",ecdh-sha2-nistp521,ecdh-sha2-nistp384"},
+        )
+        personal = self.render({"os": "darwin", "hostname": "youth"})
+        self.assertEqual(personal.options("git.amazon.com", "kexalgorithms"), PQ_KEX)
+
+    # OpenSSH 9.6 on the Ubuntu hosts does not know mlkem768x25519-sha256 and
+    # refuses a config that names it; the raspberrypi role sets their kex.
+    def test_linux_hosts_keep_the_default_kex(self) -> None:
+        rendered = self.render({"os": "linux", "hostname": "fox"})
+        self.assertNotEqual(rendered.options("fox", "kexalgorithms"), PQ_KEX)
+
+
 if __name__ == "__main__":
     unittest.main()
