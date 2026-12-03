@@ -1,0 +1,13 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "rex-naming-session-start",
+      "trigger": "SessionStart",
+      "action": {
+        "type": "command",
+        "command": "{{ .chezmoi.homeDir }}/.agents/hooks/rex-naming.sh kiro"
+      }
+    }
+  ]
+}
