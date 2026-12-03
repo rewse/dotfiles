@@ -249,13 +249,15 @@ fi
 # Rex (superlogical.com/rex). `rex skill setup` writes a stub skill to
 # ~/.agents/skills/rex that loads its guide from the installed rex, plus a
 # session-start hook into the Codex and Claude Code settings it finds. Kiro is
-# not a supported target, so it reads the stub through a chezmoi symlink. Rex
-# puts rex on PATH only inside its own terminals, so fall back to the app
-# bundle. Rex is installed by hand, so its absence is not a failure.
+# not a supported target, so it reads the stub through a chezmoi symlink.
+# Rex's hook can name only the session, so turn that instruction off and let
+# ~/.agents/hooks/rex-naming.sh name both the tab and the session. Rex puts
+# rex on PATH only inside its own terminals, so fall back to the app bundle.
+# Rex is installed by hand, so its absence is not a failure.
 REX_BIN="$HOME/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex"
 command -v rex >/dev/null 2>&1 && REX_BIN="$(command -v rex)"
 if [ -x "$REX_BIN" ]; then
-  "$REX_BIN" skill setup < /dev/null || record_failure "update Rex skill"
+  "$REX_BIN" skill setup --session-naming=false < /dev/null || record_failure "update Rex skill"
 fi
 
 if [ "$failures" -ne 0 ]; then

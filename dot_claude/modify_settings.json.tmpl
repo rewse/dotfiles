@@ -10,6 +10,7 @@ enforce_uv='{{ .chezmoi.homeDir }}/.agents/hooks/enforce-uv.sh'
 japanese_guard='{{ .chezmoi.homeDir }}/.agents/hooks/japanese-guard.py'
 superpowers='{{ .chezmoi.homeDir }}/.agents/hooks/superpowers-session-start.sh claude'
 gates='{{ .chezmoi.homeDir }}/.agents/hooks/superpowers-gates/claude'
+rex_naming='{{ .chezmoi.homeDir }}/.agents/hooks/rex-naming.sh claude'
 
 # Keep a trailing newline, if any, so an unchanged file stays byte-identical.
 current=$(cat; printf x)
@@ -18,9 +19,10 @@ current=${current%x}
 if [[ -n "$current" ]] &&
    jq -e --arg away_continue "$away_continue" --arg enforce_uv "$enforce_uv" \
      --arg japanese_guard "$japanese_guard" --arg superpowers "$superpowers" \
-     --arg gates "$gates" '
+     --arg gates "$gates" --arg rex_naming "$rex_naming" '
      any(.hooks.PreToolUse[]?.hooks[]?; .command == $enforce_uv) and
      any(.hooks.SessionStart[]?.hooks[]?; .command == $superpowers) and
+     any(.hooks.SessionStart[]?.hooks[]?; .command == $rex_naming) and
      any(.hooks.Stop[]?.hooks[]?; .command == $japanese_guard) and
      any(.hooks.Stop[]?.hooks[]?; .command == $away_continue) and
      any(.hooks.PreToolUse[]?.hooks[]?; .command == ($gates + " pre-tool-use")) and
@@ -34,7 +36,7 @@ fi
 
 jq --indent 2 --arg away_continue "$away_continue" --arg enforce_uv "$enforce_uv" \
   --arg japanese_guard "$japanese_guard" --arg superpowers "$superpowers" \
-  --arg gates "$gates" '
+  --arg gates "$gates" --arg rex_naming "$rex_naming" '
   def has_hook(event; command):
     any(.hooks[event][]?.hooks[]?; .command == command);
   if has_hook("PreToolUse"; $enforce_uv) then . else
@@ -42,6 +44,9 @@ jq --indent 2 --arg away_continue "$away_continue" --arg enforce_uv "$enforce_uv
   end
   | if has_hook("SessionStart"; $superpowers) then . else
     .hooks.SessionStart += [{matcher: "startup|clear|compact", hooks: [{type: "command", command: $superpowers}]}]
+  end
+  | if has_hook("SessionStart"; $rex_naming) then . else
+    .hooks.SessionStart += [{matcher: "startup|clear", hooks: [{type: "command", command: $rex_naming, timeout: 10}]}]
   end
   | if has_hook("Stop"; $japanese_guard) then . else
     .hooks.Stop += [{hooks: [{type: "command", command: $japanese_guard}]}]
