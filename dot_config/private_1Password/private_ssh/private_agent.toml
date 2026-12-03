@@ -31,7 +31,3 @@
 [[ssh-keys]]
 vault = "chezmoi"
 item = "p3c4omb6bczn6d2uubvu453yxi"
-
-[[ssh-keys]]
-vault = "chezmoi"
-item = "ejkfo4r2wb45tll2zyllwnavnq"
