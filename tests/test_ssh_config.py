@@ -251,15 +251,20 @@ class SshRsaTest(unittest.TestCase):
                         RSA_HOST_KEYS,
                     )
 
-    # Work hosts are not known to have RSA host keys, so they only go first.
-    def test_business_mac_prefers_rsa_host_keys(self) -> None:
+    # On the business Mac only this account's hosts and GitHub require RSA host
+    # keys. Restricting or even reordering for work hosts would make ssh pick
+    # RSA where known_hosts holds only another type, and refuse the host.
+    def test_business_mac_requires_rsa_host_keys_only_for_own_hosts(self) -> None:
         rendered = self.render({"os": "darwin", "hostname": "7cf34ded5d65"})
-        for host in ("fox", "github.com", "ssh.gitlab.aws.dev", "git.amazon.com"):
+        for host in MANAGED_SERVERS + ("sierra", "youth", "github.com"):
+            with self.subTest(host=host):
+                self.assertEqual(
+                    rendered.options(host, "hostkeyalgorithms"), RSA_HOST_KEYS
+                )
+        for host in ("ssh.gitlab.aws.dev", "git.amazon.com", "example.com"):
             with self.subTest(host=host):
                 (value,) = rendered.options(host, "hostkeyalgorithms")
-                names = value.split(",")
-                self.assertEqual(names[:2], ["rsa-sha2-512", "rsa-sha2-256"])
-                self.assertIn("ssh-ed25519", names)
+                self.assertFalse(value.startswith("rsa-sha2-512"))
 
     # .chezmoiremove deletes ~/.ssh/id_rsa on Linux hosts, so Muse's key must
     # not use that name.

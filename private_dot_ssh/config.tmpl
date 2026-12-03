@@ -6,6 +6,13 @@
 Host git.amazon.com
   KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com,ecdh-sha2-nistp521,ecdh-sha2-nistp384
 
+# 256-bit elliptic curves are flagged by the NSA's December 2026 advisory, so
+# this account's hosts and GitHub prove themselves with their RSA keys. Work
+# hosts keep the default: any HostKeyAlgorithms, even with ^, makes ssh pick
+# RSA where known_hosts holds only another type, and then refuse the host.
+Host fox fox.rewse.jp hotel hotel.rewse.jp alfa alfa.rewse.jp sierra sierra.rewse.jp youth youth.rewse.jp github.com
+  HostKeyAlgorithms rsa-sha2-512,rsa-sha2-256
+
 {{- end }}
 Host *
   IdentityAgent "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
@@ -13,12 +20,9 @@ Host *
   # first value it reads, so this list of post-quantum hybrids wins. OpenSSH
   # before 9.9 knows sntrup761 only by its @openssh.com name.
   KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com
+{{- if ne .chezmoi.hostname "7cf34ded5d65" }}
   # 256-bit elliptic curves are flagged by the NSA's December 2026 advisory, so
   # hosts prove themselves with their RSA keys until ML-DSA host keys arrive.
-{{- if eq .chezmoi.hostname "7cf34ded5d65" }}
-  # Work hosts are not known to have RSA host keys, so RSA only goes first.
-  HostKeyAlgorithms ^rsa-sha2-512,rsa-sha2-256
-{{- else }}
   HostKeyAlgorithms rsa-sha2-512,rsa-sha2-256
 {{- end }}
 {{- end }}
