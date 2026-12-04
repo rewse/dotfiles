@@ -8,7 +8,7 @@
 
 **Tech Stack:** chezmoi、Markdown、Kiro `invoke_sub_agent`（`name: main`）
 
-**Spec:** `docs/superpowers/specs/2026-12-05-github-config-skill-design.md`
+**Spec:** `docs/superpowers/archive/specs/2026-12-05-github-config-skill-design.md`
 
 ## Global Constraints
 
