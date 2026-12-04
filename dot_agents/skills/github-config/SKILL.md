@@ -1,6 +1,6 @@
 ---
 name: github-config
-description: Use when creating a rewse/* GitHub repository, or when creating, changing, or reviewing anything under .github (workflows, dependabot.yml), .pre-commit-config.yaml, linter settings in pyproject.toml, or repository settings such as rulesets, secrets, merge methods, and security features in a rewse/* repository.
+description: Use when creating a rewse/* GitHub repository, or when creating, changing, or reviewing anything under .github (workflows, dependabot.yml), .pre-commit-config.yaml, linter settings in pyproject.toml or pyrightconfig.json, tool configuration files such as cliff.toml, or repository settings such as rulesets, secrets, merge methods, and security features in a rewse/* repository.
 ---
 
 # GitHub Configuration
