@@ -7,14 +7,14 @@ description: Use when creating a rewse/* GitHub repository, or when creating, ch
 
 ## Scope
 
-Keep `.github` consistent across the `rewse/*` repositories cloned under `~/git`. A repository may differ only for a reason stated in this skill or in its own `AGENTS.md`. Repositories hosted on GitLab and forks of upstream projects are out of scope.
+Keep `.github` consistent across the `rewse/*` repositories cloned under `~/git`. A repository may differ only for a reason stated in this skill or in its own `AGENTS.md`. Forks of upstream projects are out of scope, and projects on gitlab.aws.dev follow the `gitlab-config` skill.
 
 ## New repository setup
 
 Every repository allows only squash merges and has Dependabot alerts and Dependabot security updates enabled, and every repository has the three `dependabot-review` secrets. Set them up when the repository is created:
 
 1. Allow only squash merges: `gh api -X PATCH repos/rewse/<repo> -F allow_merge_commit=false -F allow_rebase_merge=false -F allow_squash_merge=true -f squash_merge_commit_title=PR_TITLE -f squash_merge_commit_message=BLANK`. The squash commit body stays blank because the commit list repeats every step of a feature branch and a Dependabot body carries whole release notes; the `(#N)` suffix in the subject links to the pull request.
-2. Enable Dependabot alerts and Dependabot security updates. Security updates open a pull request as soon as an advisory is published, regardless of the weekly schedule and the cooldown, which is what brings vulnerability fixes in quickly.
+2. Enable Dependabot alerts and Dependabot security updates. Security updates open a pull request as soon as an advisory is published, regardless of the weekly schedule. They also ignore the cooldown, which Dependabot cannot apply to them, so a fix release gets no minimum package age; `dependabot-review` is the only check before it merges.
 3. Register `DEPENDABOT_APP_CLIENT_ID`, `DEPENDABOT_APP_PRIVATE_KEY`, and `KIRO_API_KEY` as Dependabot secrets with `gh secret set --app dependabot`, not as Actions secrets, because a workflow that Dependabot starts reads only Dependabot secrets. The client ID and the private key file are in the 1Password item `rewse-dependabot-review`, and the Kiro API key is the `credential` of `Kiro`; pipe them from `op read` so they never reach the terminal. The review fails on every Dependabot pull request until all three exist.
 4. Confirm that the `rewse-dependabot-review` App is installed on the repository.
 5. In a public repository, create the branch ruleset `Protect main` (see [Rulesets](#rulesets)).
