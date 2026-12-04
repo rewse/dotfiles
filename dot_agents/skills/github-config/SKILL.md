@@ -11,7 +11,7 @@ Keep `.github` consistent across the `rewse/*` repositories cloned under `~/git`
 
 ## New repository setup
 
-Do these when the repository is created, in this order:
+Every repository allows only squash merges and has Dependabot alerts and Dependabot security updates enabled, and every repository has the three `dependabot-review` secrets. Set them up when the repository is created:
 
 1. Allow only squash merges: `gh api -X PATCH repos/rewse/<repo> -F allow_merge_commit=false -F allow_rebase_merge=false -F allow_squash_merge=true -f squash_merge_commit_title=PR_TITLE -f squash_merge_commit_message=BLANK`. The squash commit body stays blank because the commit list repeats every step of a feature branch and a Dependabot body carries whole release notes; the `(#N)` suffix in the subject links to the pull request.
 2. Enable Dependabot alerts and Dependabot security updates. Security updates open a pull request as soon as an advisory is published, regardless of the weekly schedule and the cooldown, which is what brings vulnerability fixes in quickly.
@@ -43,7 +43,9 @@ Give every repository a `.github/dependabot.yml` that covers `github-actions` an
 - Give each repository's scheduled workflows their own cron minutes so they do not run at the same time.
 - Name a workflow file after the tool it runs or the job it does (`gitleaks.yml`, `dependency-scan.yml`, `release.yml`), use the `.yml` extension, and never rename `release.yml`, because PyPI and npm Trusted Publishing are bound to that file name.
 
-### Required workflows
+### Specific workflows
+
+Every repository has `dependabot-review.yml`, `gitleaks.yml`, and `trufflehog.yml`, and every repository with a lockfile has `dependency-scan.yml`.
 
 - `dependabot-review.yml` calls `rewse/actions/dependabot-review`. It needs the Dependabot secrets from [New repository setup](#new-repository-setup).
 - `gitleaks.yml` runs on push, pull request, and a weekly schedule.
@@ -66,8 +68,6 @@ Give every repository a `.pre-commit-config.yaml` with the hooks for the languag
 - Ansible: ansible-lint.
 
 Pin each `rev:` to a full commit SHA followed by `# frozen: vX.Y.Z`. Set basedpyright's `typeCheckingMode = "standard"` in `pyproject.toml` or `pyrightconfig.json`. Set ruff's `lint.isort` to `force-single-line = true` with `single-line-exclusions = ["collections.abc", "typing"]` to keep Google style's one import per line. Run `uvx --with pre-commit-uv==4.3.0 pre-commit@4.6.2 run --all-files` before committing.
-
-Fix lint and type findings instead of suppressing them. Suppress one only where the rule conflicts with a deliberate design or the cause lies outside the repository, and state the reason on the same line.
 
 ## Rulesets
 

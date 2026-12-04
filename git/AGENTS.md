@@ -15,3 +15,5 @@ Run `uv lock` with an empty user-level configuration, for example `XDG_CONFIG_HO
 Read the `github-config` skill before creating a `rewse/*` repository and before creating or changing anything under `.github`, `.pre-commit-config.yaml`, linter settings in `pyproject.toml`, or repository settings such as rulesets, secrets, and merge methods, even for a one-line edit. It holds the rules that keep these consistent across the `rewse/*` repositories.
 
 Even when an edit seems too small to need the skill, pin every `uses:`, including reusable workflows, to a full commit SHA followed by `# vX.Y.Z`, set top-level workflow `permissions` to `contents: read`, and never rename `release.yml`, because PyPI and npm Trusted Publishing are bound to that file name.
+
+Fix lint and type findings instead of suppressing them. Suppress one only where the rule conflicts with a deliberate design or the cause lies outside the repository, and state the reason on the same line.
