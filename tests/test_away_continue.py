@@ -5,8 +5,10 @@ import json
 import os
 import pathlib
 import shutil
+import stat
 import subprocess
 import tempfile
+import time
 import unittest
 from datetime import UTC
 from datetime import datetime
@@ -57,12 +59,9 @@ class AwayContinueTest(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = pathlib.Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp)
-        self.script = self.tmp / "away-continue.py"
-        source = SCRIPT.read_text().replace(
-            'Path("/tmp/away-continue")', f'Path("{self.tmp}/state")'
-        )
-        self.script.write_text(source)
         self.home = self.tmp / "home"
+        self.state_home = self.tmp / "state"
+        self.state_dir = self.state_home / "away-continue"
         digest = hashlib.sha256(CWD.encode()).hexdigest()[:16]
         kiro_dir = self.home / ".kiro/sessions" / digest / "sess"
         kiro_dir.mkdir(parents=True)
@@ -81,7 +80,9 @@ class AwayContinueTest(unittest.TestCase):
         self.path(agent).write_text("")
         self.add_entries(agent, turn_start(agent, minutes_ago))
 
-    def run_stop(self, agent: str, active: bool = False) -> dict | None:
+    def run_stop(
+        self, agent: str, active: bool = False, state_home: bool = True
+    ) -> dict | None:
         payload = {
             "session_id": "sess",
             "hook_event_name": "Stop",
@@ -89,12 +90,16 @@ class AwayContinueTest(unittest.TestCase):
             "stop_hook_active": active,
             "transcript_path": str(self.transcript),
         }
+        env = dict(os.environ, HOME=str(self.home))
+        env.pop("XDG_STATE_HOME", None)
+        if state_home:
+            env["XDG_STATE_HOME"] = str(self.state_home)
         result = subprocess.run(
-            ["python3", str(self.script), agent],
+            ["python3", str(SCRIPT), agent],
             input=json.dumps(payload),
             capture_output=True,
             text=True,
-            env=dict(os.environ, HOME=str(self.home)),
+            env=env,
             check=True,
         )
         return json.loads(result.stdout) if result.stdout else None
@@ -152,6 +157,42 @@ class AwayContinueTest(unittest.TestCase):
             with self.subTest(agent=agent):
                 self.path(agent).unlink(missing_ok=True)
                 self.assertIsNone(self.run_stop(agent))
+
+    def test_keeps_private_state_under_xdg_state_home(self) -> None:
+        self.start_turn("claude", minutes_ago=15)
+        self.assertIsNotNone(self.run_stop("claude"))
+        state = self.state_dir / "claude-sess"
+        self.assertEqual(state.read_text(), "0")
+        self.assertEqual(stat.S_IMODE(self.state_dir.stat().st_mode), 0o700)
+        self.assertEqual(stat.S_IMODE(state.stat().st_mode), 0o600)
+
+    def test_defaults_to_local_state(self) -> None:
+        self.start_turn("codex", minutes_ago=15)
+        self.assertIsNotNone(self.run_stop("codex", state_home=False))
+        state = self.home / ".local/state/away-continue/codex-sess"
+        self.assertEqual(state.read_text(), "0")
+
+    def test_does_not_write_through_symlink(self) -> None:
+        self.state_dir.mkdir(parents=True)
+        target = self.tmp / "target"
+        target.write_text("keep")
+        (self.state_dir / "claude-sess").symlink_to(target)
+        self.start_turn("claude", minutes_ago=15)
+        self.assertIsNone(self.run_stop("claude"))
+        self.assertEqual(target.read_text(), "keep")
+
+    def test_removes_state_older_than_max_age(self) -> None:
+        self.state_dir.mkdir(parents=True)
+        old = self.state_dir / "claude-old"
+        recent = self.state_dir / "claude-recent"
+        old.write_text("1")
+        recent.write_text("1")
+        month_ago = time.time() - 31 * 86400
+        os.utime(old, (month_ago, month_ago))
+        self.start_turn("claude", minutes_ago=15)
+        self.assertIsNotNone(self.run_stop("claude"))
+        self.assertFalse(old.exists())
+        self.assertTrue(recent.exists())
 
 
 if __name__ == "__main__":
