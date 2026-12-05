@@ -156,6 +156,10 @@ Follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.
 
 Choose the type by the intent of the change, not by the mechanism. Deleting a file or updating a dependency is not `chore:` by default: use `fix:` for a bug or vulnerability, `refactor:` for restructuring working code, `docs:` when the file is documentation, `feat:` when a user-facing capability is removed, and `chore:` only for maintenance that fits none of these.
 
+## Issue Standards
+
+Keep the status of a GitHub issue current. Set it to In progress when work on the issue starts, and when the work ends, close the issue with the status that fits the outcome: Done, Not planned, or Duplicate. Issue status is a GitHub feature that the GraphQL API exposes: list a repository's status IDs through `repository.planningStatuses`, and set one with the `setIssueStatus` mutation, passing `duplicateIssueId` for Duplicate.
+
 ## Pull Request Standards
 
 Follow the repository's `AGENTS.md` where it sets a different rule for branches or merges.
@@ -163,6 +167,8 @@ Follow the repository's `AGENTS.md` where it sets a different rule for branches 
 Do work that takes more than one commit on a branch or worktree and bring it in through a pull request; push only a one-commit change straight to the default branch. Create the branch before writing the spec for work that has a spec or plan, and move the work to a branch before pushing when a change that started as one commit needs a second.
 
 Merge pull requests by squash. Write the title of a pull request you merge as a Conventional Commits subject, because the squash commit takes it as its subject.
+
+In the user's `rewse/*` repositories on GitHub, Pullfrog merges low-risk pull requests automatically. Ask the user to merge a pull request only when Pullfrog has not merged it.
 
 ## Project Instruction File Standards
 
