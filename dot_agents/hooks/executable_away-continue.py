@@ -18,8 +18,12 @@ on the reminder, so the hook blocks again and work can continue across steps.
 Kiro does not fire Stop again for a continued turn, so every Kiro Stop is
 blocked without state.
 
-The tool call count at each block is kept in STATE_DIR per session. Losing the
-state only costs one extra reminder.
+The tool call count at each block is kept in STATE_DIR per session, in
+$XDG_STATE_HOME/away-continue (default ~/.local/state/away-continue). The
+directory is private and state files are opened without following symlinks.
+Files untouched for more than STATE_MAX_AGE_DAYS are removed whenever a state
+file is written. Losing the state only costs one extra reminder; when it cannot
+be written, the hook does not block, so a reminder cannot repeat forever.
 """
 
 import hashlib
@@ -41,7 +45,18 @@ REASON = (
 # Turns shorter than this many seconds are not checked
 MIN_SECONDS = float(os.environ.get("AWAY_CONTINUE_MIN_SECONDS", "600"))
 KIRO_SESSIONS_DIR = Path.home() / ".kiro" / "sessions"
-STATE_DIR = Path("/tmp/away-continue")
+
+
+def state_home():
+    # The XDG spec ignores a relative XDG_STATE_HOME.
+    value = os.environ.get("XDG_STATE_HOME", "")
+    if os.path.isabs(value):
+        return Path(value)
+    return Path.home() / ".local" / "state"
+
+
+STATE_DIR = state_home() / "away-continue"
+STATE_MAX_AGE_DAYS = 30
 CODEX_TOOL_CALLS = {
     "custom_tool_call",
     "function_call",
@@ -123,6 +138,35 @@ def turn_seconds(agent, entries):
     return 0
 
 
+def read_state(state):
+    fd = os.open(state, os.O_RDONLY | os.O_NOFOLLOW)
+    with os.fdopen(fd) as f:
+        return int(f.read())
+
+
+def write_state(state, count):
+    STATE_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
+    fd = os.open(state, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(str(count))
+
+
+def remove_old_state(current):
+    cutoff = time.time() - STATE_MAX_AGE_DAYS * 86400
+    try:
+        paths = list(STATE_DIR.iterdir())
+    except OSError:
+        return
+    for path in paths:
+        if path == current:
+            continue
+        try:
+            if path.lstat().st_mtime < cutoff:
+                path.unlink()
+        except OSError:
+            pass
+
+
 def should_block(agent, data):
     session = data.get("session_id")
     if not session or "/" in session:
@@ -140,12 +184,15 @@ def should_block(agent, data):
     count = sum(is_tool_call(agent, entry) for entry in entries)
     if data.get("stop_hook_active"):
         try:
-            if int(state.read_text()) == count:
+            if read_state(state) == count:
                 return False
         except (OSError, ValueError):
             pass
-    STATE_DIR.mkdir(parents=True, exist_ok=True)
-    state.write_text(str(count))
+    try:
+        write_state(state, count)
+    except OSError:
+        return False
+    remove_old_state(state)
     return True
 
 
