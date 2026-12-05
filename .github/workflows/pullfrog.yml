@@ -1,0 +1,49 @@
+name: Pullfrog
+run-name: ${{ inputs.name || github.workflow }}
+
+# Pullfrog's server dispatches this workflow with these inputs, so keep them.
+on:
+  workflow_dispatch:
+    inputs:
+      prompt:
+        type: string
+        description: Agent prompt
+      name:
+        type: string
+        description: Run name
+
+permissions:
+  contents: read
+
+jobs:
+  pullfrog:
+    name: Pullfrog
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Pullfrog authenticates the run to its server with an OIDC token.
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      # The pre-push hook runs pre-commit and the tests through uv and Safe Chain.
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+        with:
+          enable-cache: false
+
+      - name: Setup Aikido Safe Chain
+        uses: rewse/actions/setup-safe-chain@50481d31cf947dfb5e1af81cd829c903a33a549e  # v2.0.1
+
+      - name: Run agent
+        uses: pullfrog/pullfrog@3207e8e5d5908a538e44a1ccf36ef9e14002e400  # v0.1.152
+        with:
+          prompt: ${{ inputs.prompt }}
+        env:
+          AWS_BEARER_TOKEN_BEDROCK: ${{ secrets.AWS_BEARER_TOKEN_BEDROCK }}
+          AWS_REGION: us-east-1
+          BEDROCK_MODEL_ID: global.anthropic.claude-opus-5-5
