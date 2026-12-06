@@ -27,6 +27,8 @@ def execute_template(
                 "OP_SERVICE_ACCOUNT_TOKEN",
                 "chezmoi",
                 "execute-template",
+                "--source",
+                str(REPO_ROOT),
                 "--config",
                 str(config),
                 "--override-data",
