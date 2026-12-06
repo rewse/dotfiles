@@ -41,3 +41,7 @@
 
 # The away-continue Stop hook is no longer used by any agent.
 .agents/hooks/away-continue.py
+
+# Kiro no longer posts Otty notifications or arms Otty resume from a hook.
+.agents/hooks/otty-kiro.py
+.kiro/hooks/otty-kiro.json

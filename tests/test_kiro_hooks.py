@@ -7,8 +7,6 @@ import io
 import json
 import os
 import pathlib
-import re
-import shlex
 import shutil
 import subprocess
 import sys
@@ -23,14 +21,12 @@ from chezmoi_template import execute_template
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 ENFORCE_UV = REPO_ROOT / "dot_agents/hooks/executable_enforce-uv.sh"
 JAPANESE_GUARD_KIRO = REPO_ROOT / "dot_agents/hooks/executable_japanese-guard-kiro.py"
-OTTY_KIRO = REPO_ROOT / "dot_agents/hooks/executable_otty-kiro.py"
 REX_KIRO = REPO_ROOT / "dot_agents/hooks/executable_rex-kiro.py"
 REX_WRAPPER = REPO_ROOT / "dot_local/libexec/rex-kiro/executable_kiro-cli"
 REDIRECT_GUARD_KIRO = REPO_ROOT / "dot_agents/hooks/executable_redirect-guard-kiro.py"
 HOOKS_DIR = REPO_ROOT / "private_dot_kiro/hooks"
 CHEZMOIIGNORE = REPO_ROOT / ".chezmoiignore"
 SYSTEM_PYTHON = pathlib.Path("/usr/bin/python3")
-ZSHRC = REPO_ROOT / "dot_zshrc.tmpl"
 ZPROFILE = REPO_ROOT / "dot_zprofile.tmpl"
 
 SESSION_ID = "sess_test"
@@ -592,206 +588,13 @@ class KiroHookFilesTest(unittest.TestCase):
             self.assertEqual(hook["matcher"], "^execute_bash$")
 
 
-def osc_fields(data: bytes) -> list[str]:
-    if not (data.startswith(b"\x1b]") and data.endswith(b"\x07")):
-        raise AssertionError(f"not a single OSC sequence: {data!r}")
-    return data[2:-1].decode().split(";")
-
-
 def b64(value: str) -> str:
     return base64.b64decode(value).decode()
-
-
-def arm_args(data: bytes) -> str:
-    values = dict(field.split("=", 1) for field in osc_fields(data)[2:])
-    return b64(values["args"])
-
-
-class OttyKiroTest(unittest.TestCase):
-    def setUp(self) -> None:
-        self.tmp = pathlib.Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.tmp)
-        hooks = self.tmp / "hooks"
-        hooks.mkdir()
-        self.script = hooks / "otty-kiro.py"
-        shutil.copy(OTTY_KIRO, self.script)
-        shutil.copy(JAPANESE_GUARD_KIRO, hooks / "japanese-guard-kiro.py")
-        (hooks / "japanese-guard.py").write_text(GUARD_STUB)
-        current = hashlib.sha256(b"/tmp/project").hexdigest()[:16]
-        self.session_dir = self.tmp / "home/.kiro/sessions" / current / SESSION_ID
-        self.session_dir.mkdir(parents=True)
-        self.tty = self.tmp / "tty"
-        self.tty.write_bytes(b"")
-
-    def write_session(self, *lines: str) -> None:
-        (self.session_dir / "messages.jsonl").write_text("\n".join(lines) + "\n")
-
-    def run_process(
-        self,
-        event_name: str,
-        *,
-        tty: str | None = "",
-        args: str = "chat",
-        session_id: str = SESSION_ID,
-        python: str = "python3",
-    ) -> subprocess.CompletedProcess[str]:
-        env = {
-            k: v
-            for k, v in os.environ.items()
-            if k not in ("KIRO_OTTY_TTY", "KIRO_OTTY_ARGS")
-        }
-        env["HOME"] = str(self.tmp / "home")
-        env["KIRO_OTTY_ARGS"] = args
-        if tty is not None:
-            env["KIRO_OTTY_TTY"] = tty or str(self.tty)
-        payload = {
-            "session_id": session_id,
-            "hook_event_name": event_name,
-            "cwd": "/tmp/project",
-        }
-        return subprocess.run(
-            [python, str(self.script), event_name],
-            input=json.dumps(payload),
-            capture_output=True,
-            text=True,
-            env=env,
-            check=False,
-        )
-
-    def run_hook(
-        self, event_name: str, *, args: str = "chat", session_id: str = SESSION_ID
-    ) -> bytes:
-        result = self.run_process(event_name, args=args, session_id=session_id)
-        self.assertEqual((result.returncode, result.stdout), (0, ""))
-        return self.tty.read_bytes()
-
-    def test_hook_file(self) -> None:
-        hook = "/home/u/.agents/hooks/otty-kiro.py"
-        self.assertEqual(
-            triggers(hook_file("otty-kiro.json.tmpl")),
-            [("SessionStart", f"{hook} session-start"), ("Stop", f"{hook} stop")],
-        )
-
-    def test_arm_resumes_the_session_with_launch_options(self) -> None:
-        out = self.run_hook("session-start", args="chat --trust-all-tools --resume")
-        fields = osc_fields(out)
-        self.assertEqual(fields[:2], ["88", "arm"])
-        values = dict(field.split("=", 1) for field in fields[2:])
-        self.assertEqual(b64(values["cmd"]), "kiro-cli")
-        self.assertEqual(
-            b64(values["args"]), "chat --trust-all-tools --resume-id sess_test"
-        )
-        self.assertEqual(b64(values["cwd"]), "/tmp/project")
-
-    def test_arm_drops_every_resume_flag(self) -> None:
-        out = self.run_hook(
-            "session-start",
-            args="chat -r --resume-picker --resume-id old --resume-id=old2",
-        )
-        self.assertEqual(arm_args(out), "chat --resume-id sess_test")
-
-    def test_arm_adds_chat_when_launched_without_arguments(self) -> None:
-        out = self.run_hook("session-start", args="")
-        self.assertEqual(arm_args(out), "chat --resume-id sess_test")
-
-    def test_arm_keeps_quoted_arguments(self) -> None:
-        out = self.run_hook("session-start", args="chat --agent 'my agent'")
-        self.assertEqual(
-            shlex.split(arm_args(out)),
-            ["chat", "--agent", "my agent", "--resume-id", "sess_test"],
-        )
-
-    def test_arm_drops_the_first_question(self) -> None:
-        # Resuming must not ask the launch question again, least of all with
-        # --trust-all-tools.
-        out = self.run_hook(
-            "session-start",
-            args="chat --trust-all-tools --model m --effort=high 'fix the tests'",
-        )
-        self.assertEqual(
-            shlex.split(arm_args(out)),
-            [
-                "chat",
-                "--trust-all-tools",
-                "--model",
-                "m",
-                "--effort=high",
-                "--resume-id",
-                "sess_test",
-            ],
-        )
-
-    def test_does_not_arm_non_interactive_runs(self) -> None:
-        out = self.run_hook("session-start", args="chat --no-interactive 'run it'")
-        self.assertEqual(out, b"")
-
-    def test_stop_notifies_with_project_and_answer(self) -> None:
-        self.write_session(
-            event({"type": "user", "content": "q"}),
-            say("## 結果\n\n**直した**よ。`a.py` を見てね"),
-        )
-        self.assertEqual(
-            osc_fields(self.run_hook("stop")),
-            ["777", "notify", "Kiro — project", "結果 直したよ。a.py を見てね"],
-        )
-
-    def test_stop_truncates_long_answers(self) -> None:
-        self.write_session(say("あ" * 150))
-        body = osc_fields(self.run_hook("stop"))[3]
-        self.assertEqual(body, "あ" * 99 + "…")
-
-    def test_stop_drops_code_fences(self) -> None:
-        self.write_session(say("修正したよ\n```python\nprint(1)\n```"))
-        self.assertEqual(osc_fields(self.run_hook("stop"))[3], "修正したよ print(1)")
-
-    def test_stop_skips_english_answer(self) -> None:
-        self.write_session(say("EN answer"))
-        self.assertEqual(self.run_hook("stop"), b"")
-
-    def test_stop_uses_stock_body_for_empty_answer(self) -> None:
-        self.write_session(event({"type": "user", "content": "q"}))
-        self.assertEqual(osc_fields(self.run_hook("stop"))[3], "Response complete")
-
-    def test_notification_strips_separators_and_controls(self) -> None:
-        self.write_session(say("a;b\x1b[31m赤\x07c"))
-        fields = osc_fields(self.run_hook("stop"))
-        self.assertEqual(len(fields), 4)
-        self.assertNotRegex(fields[3], r"[\x00-\x1f\x7f]")
-
-    def test_does_nothing_without_tty(self) -> None:
-        self.write_session(say("日本語の回答"))
-        result = self.run_process("stop", tty=None)
-        self.assertEqual((result.returncode, result.stdout), (0, ""))
-        self.assertEqual(self.tty.read_bytes(), b"")
-
-    def test_unwritable_tty_is_ignored(self) -> None:
-        self.write_session(say("日本語の回答"))
-        result = self.run_process("stop", tty=str(self.tmp / "missing/tty"))
-        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
-
-    @unittest.skipUnless(SYSTEM_PYTHON.exists(), "needs the macOS system Python")
-    def test_runs_on_the_system_python(self) -> None:
-        # Kiro's hook environment can resolve python3 to /usr/bin/python3.
-        self.write_session(say("日本語の回答"))
-        for event_name, osc in (("session-start", "88"), ("stop", "777")):
-            with self.subTest(event_name=event_name):
-                self.tty.write_bytes(b"")
-                result = self.run_process(event_name, python=str(SYSTEM_PYTHON))
-                self.assertEqual((result.returncode, result.stderr), (0, ""))
-                self.assertEqual(osc_fields(self.tty.read_bytes())[0], osc)
-
-    def test_rejects_bad_session_id(self) -> None:
-        for session_id in ("", "../x"):
-            with self.subTest(session_id=session_id):
-                self.assertEqual(
-                    self.run_hook("session-start", session_id=session_id), b""
-                )
 
 
 def load_rex_kiro(tmp: pathlib.Path):
     hooks = tmp / "hooks"
     hooks.mkdir(exist_ok=True)
-    shutil.copy(OTTY_KIRO, hooks / "otty-kiro.py")
     shutil.copy(REX_KIRO, hooks / "rex-kiro.py")
     spec = importlib.util.spec_from_file_location("rex_kiro", hooks / "rex-kiro.py")
     assert spec is not None and spec.loader is not None
@@ -846,6 +649,35 @@ class RexKiroReportTest(unittest.TestCase):
                 "sess_58f8ff53-7230",
             ),
             ["kiro-cli", "chat", "--resume-id", "sess_58f8ff53", "--trust-all-tools"],
+        )
+
+    def test_resume_argv_drops_every_resume_flag(self) -> None:
+        self.assertEqual(
+            self.rex.resume_argv(
+                ["chat", "-r", "--resume-picker", "--resume-id=old", "--resume"],
+                "sess_test",
+            ),
+            ["kiro-cli", "chat", "--resume-id", "sess_test"],
+        )
+
+    def test_resume_argv_keeps_option_values_and_drops_question(self) -> None:
+        # Resuming must not ask the launch question again, least of all with
+        # --trust-all-tools.
+        self.assertEqual(
+            self.rex.resume_argv(
+                ["chat", "--trust-all-tools", "--model", "m", "--effort=high", "q"],
+                "sess_test",
+            ),
+            [
+                "kiro-cli",
+                "chat",
+                "--resume-id",
+                "sess_test",
+                "--trust-all-tools",
+                "--model",
+                "m",
+                "--effort=high",
+            ],
         )
 
     def test_resume_argv_adds_chat_without_arguments(self) -> None:
@@ -1206,11 +1038,7 @@ class RexKiroWrapperTest(unittest.TestCase):
         hook_calls = self.tmp / "hook-calls"
         for calls in (kiro_calls, hook_calls):
             calls.unlink(missing_ok=True)
-        env = {
-            k: v
-            for k, v in os.environ.items()
-            if k not in ("OSC7577_TOKEN", "KIRO_OTTY_TTY", "KIRO_OTTY_ARGS")
-        }
+        env = {k: v for k, v in os.environ.items() if k != "OSC7577_TOKEN"}
         env.update(
             PATH=path or f"{self.wrapper}:{self.real}:/usr/bin:/bin",
             HOME=str(self.home),
@@ -1305,86 +1133,11 @@ class RexKiroWrapperTest(unittest.TestCase):
         self.assertEqual(kiro, [])
 
 
-FAKE_KIRO_CLI = """\
-#!/bin/sh
-[ -n "${KIRO_OTTY_TTY+x}" ] && echo "KIRO_OTTY_TTY=$KIRO_OTTY_TTY"
-[ -n "${KIRO_OTTY_ARGS+x}" ] && echo "KIRO_OTTY_ARGS=$KIRO_OTTY_ARGS"
-exit "${FAKE_STATUS:-0}"
-"""
-
-
-class KiroWrapperTest(unittest.TestCase):
-    def setUp(self) -> None:
-        self.tmp = pathlib.Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.tmp)
-        bin_dir = self.tmp / "bin"
-        bin_dir.mkdir()
-        fake = bin_dir / "kiro-cli"
-        fake.write_text(FAKE_KIRO_CLI)
-        fake.chmod(0o755)
-        self.path = f"{bin_dir}{os.pathsep}{os.environ['PATH']}"
-        match = re.search(
-            r"^kiro-cli\(\) \{\n.*?^\}\n", ZSHRC.read_text(), re.MULTILINE | re.DOTALL
-        )
-        if match is None:
-            self.fail("kiro-cli function not found in dot_zshrc.tmpl")
-        self.function = match.group()
-
-    def run_wrapper(self, *args: str, fake_status: int = 0) -> bytes:
-        # script(1) gives zsh a real tty, so $TTY is set as in an Otty pane.
-        code = self.function + 'kiro-cli "$@"; echo "status=$?"\n'
-        env = {
-            k: v
-            for k, v in os.environ.items()
-            if k not in ("KIRO_OTTY_TTY", "KIRO_OTTY_ARGS")
-        }
-        env.update(PATH=self.path, FAKE_STATUS=str(fake_status))
-        command = ["zsh", "-fc", code, "zsh", *args]
-        if sys.platform == "darwin":
-            script = ["script", "-q", "/dev/null", *command]
-        else:
-            # util-linux script(1) runs one command string through $SHELL,
-            # whose startup files could put the real kiro-cli back on PATH.
-            env["SHELL"] = "/bin/sh"
-            script = ["script", "-q", "-c", shlex.join(command), "/dev/null"]
-        result = subprocess.run(
-            script,
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            env=env,
-            check=True,
-        )
-        return result.stdout.replace(b"\r", b"")
-
-    def test_wrapper_passes_tty_and_quoted_arguments(self) -> None:
-        out = self.run_wrapper("chat", "--agent", "my agent")
-        self.assertRegex(out, rb"KIRO_OTTY_TTY=/dev/(ttys|pts/)\d+\n")
-        self.assertIn(b"KIRO_OTTY_ARGS=chat --agent 'my agent'\n", out)
-
-    def test_wrapper_clears_and_keeps_exit_status(self) -> None:
-        out = self.run_wrapper("chat", fake_status=3)
-        self.assertIn(b"\x1b]88;clear\x07", out)
-        self.assertIn(b"status=3\n", out)
-
-    def test_wrapper_treats_no_arguments_as_chat(self) -> None:
-        out = self.run_wrapper()
-        self.assertRegex(out, rb"KIRO_OTTY_TTY=/dev/(ttys|pts/)\d+\n")
-        self.assertIn(b"KIRO_OTTY_ARGS=\n", out)
-
-    def test_wrapper_passes_other_subcommands_through(self) -> None:
-        out = self.run_wrapper("settings", "list", fake_status=2)
-        self.assertNotIn(b"KIRO_OTTY_TTY=", out)
-        self.assertNotIn(b"\x1b]88;clear", out)
-        self.assertIn(b"status=2\n", out)
-
-
 class ChezmoiIgnoreTest(unittest.TestCase):
-    def test_linux_ignores_only_otty_hooks(self) -> None:
+    def test_linux_keeps_the_shared_kiro_hooks(self) -> None:
         text = CHEZMOIIGNORE.read_text()
         start = text.index("{{- else }}\n")
         linux = text[start : text.index("{{- end }}", start)].splitlines()
-        self.assertIn(".agents/hooks/otty-kiro.py", linux)
-        self.assertIn(".kiro/hooks/otty-kiro.json", linux)
         self.assertNotIn(".kiro/hooks/otty-state.json", linux)
         self.assertNotIn(".kiro/hooks/otty-state.sh", linux)
         self.assertNotIn(".kiro/hooks", linux)
@@ -1406,6 +1159,16 @@ class ChezmoiIgnoreTest(unittest.TestCase):
         lines = (REPO_ROOT / ".chezmoiremove").read_text().splitlines()
         self.assertIn(".kiro/hooks/otty-state.json", lines)
         self.assertIn(".kiro/hooks/otty-state.sh", lines)
+
+    def test_removes_retired_hooks(self) -> None:
+        lines = (REPO_ROOT / ".chezmoiremove").read_text().splitlines()
+        for path in (
+            ".agents/hooks/away-continue.py",
+            ".agents/hooks/otty-kiro.py",
+            ".kiro/hooks/otty-kiro.json",
+        ):
+            with self.subTest(path=path):
+                self.assertIn(path, lines)
 
 
 WRAPPER_PATH = 'path=("${HOME}/.local/libexec/rex-kiro" $path)'
