@@ -8,7 +8,7 @@
 
 **Tech Stack:** GitHub Actions、gh-actions-lock v0.5.1（`gh actions-lock`）、zizmor v1.33.1、pre-commit 4.6.2、Dependabot、Pullfrog、`rewse/actions/dependabot-review`
 
-**Spec:** `docs/superpowers/specs/2026-12-06-actions-lock-pilot-design.md`
+**Spec:** `docs/superpowers/archive/specs/2026-12-06-actions-lock-pilot-design.md`
 
 ## Global Constraints
 
