@@ -67,7 +67,7 @@ Do not hard-wrap prose: write each paragraph as a single line and let the editor
 
 ### URLs
 
-Put a space before and after every bare URL in chat. Without the spaces, adjacent characters such as parentheses or Japanese punctuation are often parsed as part of the URL, and the link breaks. Do the same in other prose unless the format forbids it; Markdown link syntax such as `[text](url)` needs no spaces.
+Put a space before and after every bare URL in chat. Without the spaces, adjacent characters such as parentheses or Japanese punctuation are often parsed as part of the URL, and the link breaks. The space must touch the URL itself, even inside parentheses or brackets: write `( https://example.com )`, not `(https://example.com)`. Do the same in other prose unless the format forbids it; Markdown link syntax such as `[text](url)` needs no spaces.
 
 ### Humanizer
 
