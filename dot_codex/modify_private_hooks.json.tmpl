@@ -5,6 +5,7 @@
 
 set -euo pipefail
 
+# A hook this repository no longer ships, whose entry is deleted when present.
 away_continue='{{ .chezmoi.homeDir }}/.agents/hooks/away-continue.py codex'
 enforce_uv='{{ .chezmoi.homeDir }}/.agents/hooks/enforce-uv.sh'
 gates='{{ .chezmoi.homeDir }}/.agents/hooks/superpowers-gates/codex'
@@ -18,7 +19,7 @@ if [[ -n "$current" ]] &&
    jq -e --arg away_continue "$away_continue" --arg enforce_uv "$enforce_uv" \
      --arg gates "$gates" --arg rex_naming "$rex_naming" '
      any(.hooks.PreToolUse[]?.hooks[]?; .command == $enforce_uv) and
-     any(.hooks.Stop[]?.hooks[]?; .command == $away_continue) and
+     (any(.hooks.Stop[]?.hooks[]?; .command == $away_continue) | not) and
      any(.hooks.SessionStart[]?.hooks[]?; .command == $rex_naming) and
      any(.hooks.PreToolUse[]?.hooks[]?; .command == ($gates + " pre-tool-use")) and
      any(.hooks.PostToolUse[]?.hooks[]?; .command == ($gates + " post-tool-use")) and
@@ -33,11 +34,13 @@ jq --indent 2 --arg away_continue "$away_continue" --arg enforce_uv "$enforce_uv
   --arg gates "$gates" --arg rex_naming "$rex_naming" '
   def has_hook(event; command):
     any(.hooks[event][]?.hooks[]?; .command == command);
-  if has_hook("PreToolUse"; $enforce_uv) then . else
+  if .hooks.Stop then
+    .hooks.Stop |= map(.hooks |= map(select(.command != $away_continue))
+      | select(.hooks | length > 0))
+    | if .hooks.Stop == [] then del(.hooks.Stop) else . end
+  else . end
+  | if has_hook("PreToolUse"; $enforce_uv) then . else
     .hooks.PreToolUse += [{matcher: "^Bash$", hooks: [{type: "command", command: $enforce_uv}]}]
-  end
-  | if has_hook("Stop"; $away_continue) then . else
-    .hooks.Stop += [{hooks: [{type: "command", command: $away_continue}]}]
   end
   | if has_hook("SessionStart"; $rex_naming) then . else
     .hooks.SessionStart += [{matcher: "^(startup|clear)$", hooks: [{type: "command", command: $rex_naming, timeout: 10}]}]

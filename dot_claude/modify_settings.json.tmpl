@@ -5,6 +5,7 @@
 
 set -euo pipefail
 
+# A hook this repository no longer ships, whose entry is deleted when present.
 away_continue='{{ .chezmoi.homeDir }}/.agents/hooks/away-continue.py claude'
 enforce_uv='{{ .chezmoi.homeDir }}/.agents/hooks/enforce-uv.sh'
 japanese_guard='{{ .chezmoi.homeDir }}/.agents/hooks/japanese-guard.py'
@@ -24,7 +25,7 @@ if [[ -n "$current" ]] &&
      any(.hooks.SessionStart[]?.hooks[]?; .command == $superpowers) and
      any(.hooks.SessionStart[]?.hooks[]?; .command == $rex_naming) and
      any(.hooks.Stop[]?.hooks[]?; .command == $japanese_guard) and
-     any(.hooks.Stop[]?.hooks[]?; .command == $away_continue) and
+     (any(.hooks.Stop[]?.hooks[]?; .command == $away_continue) | not) and
      any(.hooks.PreToolUse[]?.hooks[]?; .command == ($gates + " pre-tool-use")) and
      any(.hooks.PostToolUse[]?.hooks[]?; .command == ($gates + " post-tool-use")) and
      any(.hooks.SessionStart[]?.hooks[]?; .command == ($gates + " session-start")) and
@@ -39,7 +40,12 @@ jq --indent 2 --arg away_continue "$away_continue" --arg enforce_uv "$enforce_uv
   --arg gates "$gates" --arg rex_naming "$rex_naming" '
   def has_hook(event; command):
     any(.hooks[event][]?.hooks[]?; .command == command);
-  if has_hook("PreToolUse"; $enforce_uv) then . else
+  if .hooks.Stop then
+    .hooks.Stop |= map(.hooks |= map(select(.command != $away_continue))
+      | select(.hooks | length > 0))
+    | if .hooks.Stop == [] then del(.hooks.Stop) else . end
+  else . end
+  | if has_hook("PreToolUse"; $enforce_uv) then . else
     .hooks.PreToolUse += [{matcher: "Bash", hooks: [{type: "command", command: $enforce_uv}]}]
   end
   | if has_hook("SessionStart"; $superpowers) then . else
@@ -50,9 +56,6 @@ jq --indent 2 --arg away_continue "$away_continue" --arg enforce_uv "$enforce_uv
   end
   | if has_hook("Stop"; $japanese_guard) then . else
     .hooks.Stop += [{hooks: [{type: "command", command: $japanese_guard}]}]
-  end
-  | if has_hook("Stop"; $away_continue) then . else
-    .hooks.Stop += [{hooks: [{type: "command", command: $away_continue}]}]
   end
   | if has_hook("PreToolUse"; $gates + " pre-tool-use") then . else
     .hooks.PreToolUse += [{matcher: "Write|Edit|MultiEdit", hooks: [{type: "command", command: ($gates + " pre-tool-use")}]}]

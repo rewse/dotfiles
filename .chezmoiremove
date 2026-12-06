@@ -38,3 +38,6 @@
 .ssh/id_rsa
 .ssh/id_rsa.pub
 {{- end }}
+
+# The away-continue Stop hook is no longer used by any agent.
+.agents/hooks/away-continue.py

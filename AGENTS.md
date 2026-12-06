@@ -20,9 +20,6 @@ Keep this file limited to repository-specific constraints that cannot be inferre
 | External skills | Add `install_skills <owner/repo> <skill>...` to `run_install-skills.sh`, or pass `'*'` when the repository's skills reference each other. Put any idempotent post-install patch immediately after its install call. |
 
 Prefer a skill to an always-loaded rule for task-specific reference material. When changing servers in `dot_config/mcporter/private_mcporter.json.tmpl`, update both the frontmatter description and server list in `dot_agents/skills/mcporter/SKILL.md.tmpl`.
-## Away-continue
-
-`dot_agents/hooks/executable_away-continue.py` keeps its per-session tool call counts under `$XDG_STATE_HOME/away-continue/` (default `~/.local/state/away-continue/`); the hook deletes state files untouched for more than 30 days whenever it writes one.
 
 ## AWS
 
