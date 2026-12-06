@@ -36,7 +36,7 @@ Give every repository a `.github/dependabot.yml` that covers `github-actions` an
 
 ### Every workflow
 
-- In a repository with `.github/workflows/actions.lock`, write each workflow step's `uses:` with a full version tag (`@vX.Y.Z`). `gh actions-lock` pins each tag, and the actions it uses in turn, to a commit in the lockfile; rerun it after any change to a `uses:`, including a version change, and never edit the lockfile by hand. Dependabot updates the lockfile together with the tag.
+- In a repository with `.github/workflows/actions.lock`, write each workflow step's `uses:` with a full version tag (`@vX.Y.Z`), except `./` local actions and `docker://` images, which take no tag. `gh actions-lock` pins each tag, and the actions it uses in turn, to a commit in the lockfile; rerun it after any change to a `uses:`, including a version change, and never edit the lockfile by hand. Dependabot updates the lockfile together with the tag.
 - Pin reusable workflow calls (`jobs.<id>.uses`) and every `uses:` inside an `action.yml` to a full commit SHA followed by `# vX.Y.Z` in every repository, because the lockfile covers neither, and pin every `uses:` this way in a repository without the lockfile. Never reference a branch or a partial tag such as `v4`.
 - Set top-level `permissions` to `contents: read` and grant anything more on the job that needs it.
 - Set `persist-credentials: false` on `actions/checkout`.
