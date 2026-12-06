@@ -17,7 +17,7 @@ Zed は Remote Projects のダイアログで接続するたびに、`~/.config/
 
 ## 設計
 
-- 土台の設定は `.chezmoitemplates/zed-settings.json` に移す。中身は今の `dot_config/zed/private_settings.json` と同じで、コメントとキーの順番も保つ。
+- 土台の設定は `.chezmoitemplates/zed-settings.json` に移す。中身は今の `dot_config/zed/private_settings.json` と同じで、コメントとキーの順番も保つ。土台には `ssh_connections` を書かない。今ある接続先（`fox.rewse.jp`）はこの Mac でしか使わないので、リポジトリには入れずこの Mac のファイルにだけ残す。
 - `dot_config/zed/private_settings.json` を `dot_config/zed/modify_private_settings.json.tmpl` に置き換える。Python 3 のスクリプトで、土台の設定を `include` で埋め込む。
 - スクリプトは標準入力の今のファイルを JSONC として読む。`//` と `/* */` のコメント、末尾のカンマを文字列の外だけで取り除いてから `json` で読む。
 - 今のファイルに空でない `ssh_connections` があれば、土台の `{` の直後の行に `"ssh_connections": ...,` を差し込む。値は 2 スペースのインデントで書き、ファイルの 2 段目に合わせて字下げする。Zed が書く位置と書式に揃うので、接続先が変わらない限り apply しても差分が出ない。
