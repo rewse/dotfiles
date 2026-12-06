@@ -17,10 +17,10 @@ therefore runs `launch` with its own pid before it execs kiro-cli; `launch`
 waits for the exec and reports the session named by --resume-id, so a pane
 left idle after a resume still survives the next restart.
 
-Rex starts a resumed command without running zsh functions, so the kiro-cli
-zsh function's KIRO_OTTY_TTY and KIRO_OTTY_ARGS are missing from a resumed
-session. The hook therefore reads the pid, tty, and exact argv of the nearest
-kiro-cli ancestor from the process table instead of the environment.
+Kiro passes hooks neither its tty nor its argv, so the hook reads the pid,
+tty, and exact argv of the nearest kiro-cli ancestor from the process table.
+The resume command keeps the launch options but not the launch question, so a
+resume does not ask it again, and --no-interactive runs are never reported.
 
 Rex matches the session id with `rex.match.id`, which allows no hyphens, and
 Kiro's --resume-id accepts a unique prefix, so the report carries the id up to
@@ -37,17 +37,33 @@ import collections
 import contextlib
 import ctypes
 import hashlib
-import importlib.util
 import json
 import os
 import re
-import shlex
 import subprocess
 import sys
 import time
-from pathlib import Path
 
-OTTY_KIRO_PATH = Path(__file__).with_name("otty-kiro.py")
+RESUME_FLAGS = {"-r", "--resume", "--resume-picker"}
+# Options of `kiro-cli chat` that take a separate value word. Every other bare
+# word is the positional first question, which a resume must not ask again.
+VALUE_OPTIONS = {
+    "--agent",
+    "--agent-engine",
+    "--delete-session",
+    "--effort",
+    "--format",
+    "--mode",
+    "--model",
+    "--output-format",
+    "--repo",
+    "--session-source",
+    "--trust-tools",
+    "--wrap",
+    "-d",
+    "-f",
+    "-w",
+}
 CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 # rex.match.id: 1 to 128 letters, digits, and underscores.
 SHORT_ID = re.compile(r"sess_[A-Za-z0-9_]{1,123}")
@@ -58,31 +74,37 @@ MAX_ANCESTORS = 32
 Process = collections.namedtuple("Process", "pid ppid tty name")
 
 
-def load_otty_kiro():
-    spec = importlib.util.spec_from_file_location("otty_kiro", OTTY_KIRO_PATH)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"cannot load {OTTY_KIRO_PATH}")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
 def short_session_id(session_id: str) -> str | None:
     short = session_id.split("-", 1)[0]
     return short if SHORT_ID.fullmatch(short) else None
 
 
 def resume_argv(args: list[str], session_id: str) -> list[str] | None:
+    """Returns the resume command for a chat launched with args."""
     short = short_session_id(session_id)
-    if short is None:
+    if short is None or "--no-interactive" in args:
         return None
-    resume = load_otty_kiro().resume_args(shlex.join(args), short)
-    if resume is None:
-        return None
-    # resume_args ends with `--resume-id <id>`. A Rex rule matches its command
-    # as a prefix and the flags after it, so the id moves up behind `chat`.
-    words = shlex.split(resume)[1:-2]
-    return ["kiro-cli", "chat", "--resume-id", short, *words]
+    if args and args[0] == "chat":
+        args = args[1:]
+    kept = []
+    i = 0
+    while i < len(args):
+        word = args[i]
+        if word == "--resume-id":
+            i += 1
+        elif word in VALUE_OPTIONS:
+            kept.extend(args[i : i + 2])
+            i += 1
+        elif (
+            word.startswith("-")
+            and word not in RESUME_FLAGS
+            and not word.startswith("--resume-id=")
+        ):
+            kept.append(word)
+        i += 1
+    # A Rex rule matches its command as a prefix and the flags after it, so the
+    # id comes right behind `chat`.
+    return ["kiro-cli", "chat", "--resume-id", short, *kept]
 
 
 def _b64(value: str) -> str:
