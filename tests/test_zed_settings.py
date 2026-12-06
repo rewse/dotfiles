@@ -83,6 +83,15 @@ class ZedSettingsTest(unittest.TestCase):
             self.run_script(current).stdout,
         )
 
+    def test_drops_trailing_commas_before_comments(self) -> None:
+        current = (
+            '{"a": [1, // c\n], "b": 2, /* d */ "ssh_connections": '
+            '[{"host": "h"}, /* e " */ ],\n  // "c": 3 "\n}'
+        )
+        result = self.run_script(current)
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        self.assertIn('      "host": "h"\n', result.stdout)
+
     def test_is_idempotent(self) -> None:
         once = self.run_script(CURRENT).stdout
         self.assertEqual(self.run_script(once).stdout, once)

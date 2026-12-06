@@ -21,23 +21,35 @@ BASE = base64.b64decode(
 ).decode()
 
 
-def strip_jsonc(text: str) -> str:
-    """Removes comments and trailing commas outside strings."""
+def _scan(text: str):
+    """Yields (index, char, in_string) for each character of text."""
+    in_string = False
+    escaped = False
+    for i, char in enumerate(text):
+        yield i, char, in_string
+        if in_string:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+        elif char == '"':
+            in_string = True
+
+
+def _drop_comments(text: str) -> str:
     out = []
     i = 0
     in_string = False
     while i < len(text):
         char = text[i]
         if in_string:
-            out.append(char)
-            if char == "\\" and i + 1 < len(text):
-                out.append(text[i + 1])
-                i += 1
-            elif char == '"':
-                in_string = False
-        elif char == '"':
-            in_string = True
-            out.append(char)
+            if char == "\\":
+                out.append(text[i : i + 2])
+                i += 2
+                continue
+            in_string = char != '"'
         elif text.startswith("//", i):
             end = text.find("\n", i)
             i = len(text) if end < 0 else end
@@ -48,18 +60,27 @@ def strip_jsonc(text: str) -> str:
                 raise ValueError("unterminated block comment")
             i = end + 2
             continue
-        elif char == ",":
-            j = i + 1
-            while j < len(text) and text[j] in " \t\r\n":
-                j += 1
-            if j < len(text) and text[j] in "]}":
-                i += 1
-                continue
-            out.append(char)
         else:
-            out.append(char)
+            in_string = char == '"'
+        out.append(char)
         i += 1
     return "".join(out)
+
+
+def _drop_trailing_commas(text: str) -> str:
+    out = []
+    for i, char, in_string in _scan(text):
+        if not in_string and char == ",":
+            rest = text[i + 1 :].lstrip(" \t\r\n")
+            if rest[:1] in ("]", "}"):
+                continue
+        out.append(char)
+    return "".join(out)
+
+
+def strip_jsonc(text: str) -> str:
+    """Removes comments, then trailing commas, outside strings."""
+    return _drop_trailing_commas(_drop_comments(text))
 
 
 def ssh_connections(current: str) -> list | None:
