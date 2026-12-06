@@ -439,6 +439,77 @@ class RedirectGuardKiroTest(unittest.TestCase):
             with self.subTest(command=command):
                 self.assert_silent(command)
 
+    def test_blocks_line_continuations_in_redirect_commands(self) -> None:
+        # Bash removes a backslash-newline before splitting words, and shlex
+        # keeps the newline in the token.
+        for command in (
+            "echo x >\\\n~/.zshrc",
+            "echo x >\\\n/etc/hosts",
+            "echo x > /tmp/\\\n../etc/hosts",
+            # Bash joins x and #y into one word, so no comment starts there.
+            "# it's\necho x\\\n#y > ~/.zshrc\n# that's",
+            # An unquoted body joins the delimiter line to the line before it.
+            "cat <<EOF\na\\\nEOF\ncat <<X\nEOF\necho x > ~/.zshrc\nX",
+        ):
+            with self.subTest(command=command):
+                self.assert_blocked(command)
+
+    def test_blocks_control_characters_in_redirect_targets(self) -> None:
+        for command in ("echo x > /tmp/a\x00b", "echo x > /tmp/a\x1bb"):
+            with self.subTest(command=command):
+                self.assert_blocked(command)
+
+    def test_blocks_commands_it_fails_to_check(self) -> None:
+        # A lone surrogate cannot become a file system path.
+        result = self.run_guard("echo x > /tmp/a\ud800b")
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("Blocked", result.stderr)
+        self.assertEqual(result.stdout, "")
+
+    def test_blocks_here_document_delimiters_with_quote_removal(self) -> None:
+        # The shell removes quotes and backslashes from the delimiter word, so
+        # the body ends at a line the raw word does not match.
+        for command in (
+            "cat <<t\\rue\nx\ntrue\necho x > ~/.zshrc\nt\\rue",
+            "cat <<\\EOF\nx\nEOF\necho x > ~/.zshrc\n\\EOF",
+            "cat <<'EOF'x\nx\nEOFx\necho x > ~/.zshrc\nEOF",
+            "cat <<EOF'x'\nx\nEOFx\necho x > ~/.zshrc\nEOF",
+            'cat <<"E"OF\nx\nEOF\necho x > ~/.zshrc\nE',
+        ):
+            with self.subTest(command=command):
+                self.assert_blocked(command)
+
+    def test_allows_quoted_here_document_delimiters(self) -> None:
+        for command in (
+            "cat <<'EOF' > out.txt\nit's\nEOF",
+            'cat <<"EOF" > out.txt\nit\'s\nEOF',
+            "cat <<'EOF'>out.txt\nit's\nEOF",
+            "cat <<EOF;echo hi > out.txt\nit's\nEOF",
+            "cat > run.sh <<'EOF'\nls \\\n  -la > ~/out.txt\nit's\nEOF",
+        ):
+            with self.subTest(command=command):
+                self.assert_silent(command)
+
+    def test_blocks_redirects_hidden_by_mid_word_hash_in_comments(self) -> None:
+        # Comment mode drops x#... while bash keeps the word, and without
+        # comments the apostrophes join the lines into one string.
+        for command in (
+            "# it's\necho pwned#x > ~/.zshrc\n# that's",
+            "# it's\necho a#b >> /etc/hosts\n# that's",
+        ):
+            with self.subTest(command=command):
+                self.assert_blocked(command)
+
+    def test_allows_hashes_and_apostrophes_without_hidden_redirects(self) -> None:
+        for command in (
+            "# it's fine\necho hi # that's ok",
+            "# it's\necho hi > out.txt\n# that's",
+            "curl https://example.com/#x > out.txt",
+            "echo a#b # it's",
+        ):
+            with self.subTest(command=command):
+                self.assert_silent(command)
+
     def test_blocks_relative_redirect_after_cd(self) -> None:
         # The workspace has its own .zshrc, so only the directory change matters.
         (self.workspace / ".zshrc").write_text("")

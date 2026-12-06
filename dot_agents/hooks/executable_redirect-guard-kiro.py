@@ -30,10 +30,20 @@ Bash and shlex disagree on a few points, which the parsing handles:
 - "$(cat <<'X' ... X)" with a quoted delimiter prints its body as data, the
   usual way to pass a commit message, so the redirect checks replace it with
   "" first (without_literal_substitutions).
+- Bash removes a backslash-newline before splitting words, while shlex keeps
+  the newline in a token, so a command with `>` and a backslash-newline outside
+  literal here-document bodies is blocked, and so is a redirect target with a
+  control character.
+- Bash removes quotes and backslashes from a here-document delimiter word, so
+  a delimiter with a backslash, or one that runs on past a closing quote, does
+  not mark the lines after it as a body.
+- A mid-word `#` starts a comment for shlex's comment mode but not for bash,
+  so when the two modes disagree on such a command and a word holds `>`, it is
+  blocked.
 
 The model can set tool_input.cwd, so that value only resolves relative paths
 and never widens the allowed paths. A payload that is not JSON of the expected
-shape is blocked.
+shape is blocked, and so is a command whose check fails with an error.
 """
 
 # Kiro's hook environment can resolve python3 to the macOS system Python 3.9,
@@ -72,6 +82,15 @@ LITERAL_SUBSTITUTION = re.compile(
 # zsh reads `!` right after a redirect operator (`>!`, `>>!`, `&>!`, `>&!`)
 # as part of the operator, which overrides noclobber; shlex splits it off.
 CLOBBER = "!"
+# Control characters, which in a redirect target show a newline that shlex
+# kept from a backslash-newline, or a NUL that no path may hold.
+CONTROL = re.compile(r"[\x00-\x1f]")
+LINE_CONTINUATION = "\\\n"
+# Characters that end a here-document delimiter word: bash's metacharacters.
+DELIMITER_END = set(" \t;&|()<>")
+# A `#` inside a word, which bash keeps and shlex's comment mode reads as the
+# start of a comment.
+MID_WORD_HASH = re.compile(r"[^\s;&|()<>]#")
 
 
 def allowed_roots(cwd: str) -> list[str]:
@@ -86,7 +105,7 @@ def allowed_roots(cwd: str) -> list[str]:
 
 
 def resolve(target: str, cwd: str) -> str | None:
-    if UNRESOLVABLE & set(target):
+    if UNRESOLVABLE & set(target) or CONTROL.search(target):
         return None
     # ~user expands to another account's home, which this hook does not look up.
     if target.startswith("~") and target != "~" and not target.startswith("~/"):
@@ -211,13 +230,28 @@ def without_literal_substitutions(command: str) -> str:
         command = prefix + '""' + rest.lstrip()[2:]
 
 
+def is_plain_delimiter(line: str, match: re.Match[str]) -> bool:
+    """Returns whether bash reads the matched delimiter word as HEREDOC does.
+
+    Bash removes backslashes and quotes from the whole word, so `\\EOF` ends
+    at `EOF` and `'EOF'x` at `EOFx`; HEREDOC sees neither.
+    """
+    end = match.end()
+    return "\\" not in match.group(3) and (
+        end == len(line) or line[end] in DELIMITER_END
+    )
+
+
 def without_heredoc_bodies(command: str, commenters: str) -> tuple[str, bool]:
     """Returns (text, certain): the command without here-document bodies.
 
     certain is False when a body expands $(...) or backticks, which run before
-    the command's redirects, or when a body has no closing delimiter. A `<<`
-    that the lexer does not see as an operator, such as one inside quotes or
-    arithmetic, starts no body. That includes a line that begins inside a
+    the command's redirects, when a body has no closing delimiter, when a
+    delimiter word is not plain (is_plain_delimiter), or when an unquoted body
+    line ends with a backslash, which joins the next line to it so that a
+    delimiter line there does not end the body. A `<<` that the lexer does not
+    see as an operator, such as one inside quotes or arithmetic, starts no
+    body. That includes a line that begins inside a
     quote opened on an earlier line, which shows as the kept text so far not
     tokenizing, and a `<<` after text whose quotes shlex may misplace.
     """
@@ -227,7 +261,7 @@ def without_heredoc_bodies(command: str, commenters: str) -> tuple[str, bool]:
             strip_tabs, quoted, delimiter = pending[0]
             if (line.lstrip("\t") if strip_tabs else line) == delimiter:
                 pending.pop(0)
-            elif not quoted and ("$(" in line or "`" in line):
+            elif not quoted and ("$(" in line or "`" in line or line.endswith("\\")):
                 certain = False
             continue
         match = HEREDOC.search(line)
@@ -237,10 +271,15 @@ def without_heredoc_bodies(command: str, commenters: str) -> tuple[str, bool]:
         )
         kept.append(line)
         line, depth = without_arithmetic(line, depth)
-        found = [] if in_quote else HEREDOC.findall(line)
+        found = [] if in_quote else list(HEREDOC.finditer(line))
         operators = heredoc_operators(line, commenters) if found else []
         if found and operators is not None and len(operators) == len(found):
-            pending = [(dash == "-", bool(quote), word) for dash, quote, word in found]
+            if not all(is_plain_delimiter(line, match) for match in found):
+                certain = False
+            pending = [
+                (match.group(1) == "-", bool(match.group(2)), match.group(3))
+                for match in found
+            ]
     return "\n".join(kept), certain and not pending
 
 
@@ -338,7 +377,9 @@ def quoting_hazard(command: str) -> str | None:
     redirect or here-document boundary inside a string, or a string where bash
     sees a redirect. With $(...), ${...}, or backticks inside double quotes,
     bash parses a nested command whose redirects shlex reads as part of the
-    string, so a `>` inside a token counts as a redirect.
+    string, so a `>` inside a token counts as a redirect. A backslash-newline
+    outside literal here-document bodies, and a mid-word `#` on which the two
+    COMMENT_MODES disagree, are blocked in a command with `>`.
     """
     if ANSI_C_QUOTE in command and (">" in command or "<<" in command):
         return (
@@ -347,14 +388,38 @@ def quoting_hazard(command: str) -> str | None:
             " tell. Rewrite the command without $'...', for example with printf"
             " and a single-quoted format, or use the write tool for the file."
         )
-    if not may_misplace_quotes(command):
-        return None
+    tokens = {}
     for commenters in COMMENT_MODES:
+        text, certain = without_heredoc_bodies(command, commenters)
+        if LINE_CONTINUATION in (text if certain else command) and ">" in command:
+            return (
+                "this command combines a redirect with a backslash-newline, which"
+                " bash removes before reading words and this hook does not. Put"
+                " the command on one line, or use the write tool for the file."
+            )
         try:
-            tokens = command_tokens(command, commenters)
+            tokens[commenters] = command_tokens(command, commenters)
         except ValueError:
             continue
-        if any(">" in token and not is_punctuation(token) for token in tokens):
+    if (
+        len(set(map(tuple, tokens.values()))) > 1
+        and MID_WORD_HASH.search(command)
+        and any(
+            ">" in token and not is_punctuation(token)
+            for mode_tokens in tokens.values()
+            for token in mode_tokens
+        )
+    ):
+        return (
+            "this command has a `#` inside a word, which bash keeps as part of"
+            " the word, and quotes or comments around a `>` that this hook"
+            " cannot place. Remove the comments or the `#`, or use the write"
+            " tool for the file."
+        )
+    if not may_misplace_quotes(command):
+        return None
+    for mode_tokens in tokens.values():
+        if any(">" in token and not is_punctuation(token) for token in mode_tokens):
             return (
                 "this command has `>` inside a double-quoted string that also"
                 " holds $(...), ${...}, or backticks, which bash parses as"
@@ -394,6 +459,20 @@ def main() -> int:
         # A payload the hook cannot read may hide a redirect, so it blocks.
         print(f"Blocked: cannot read the hook input: {error}.", file=sys.stderr)
         return 2
+    try:
+        return check(command, root_cwd, cwd)
+    except Exception as error:  # noqa: BLE001 - any failure must block the command.
+        print(
+            "Blocked: this hook failed to check the command"
+            f" ({type(error).__name__}). Use the write tool for the file so Kiro"
+            " can ask for approval, or simplify the command.",
+            file=sys.stderr,
+        )
+        return 2
+
+
+def check(command: str, root_cwd: str, cwd: str | None) -> int:
+    """Returns the hook's exit code for the command, printing why it blocks."""
     # Redirects are checked without literal here-document bodies.
     code = without_literal_substitutions(command)
     hazard = quoting_hazard(code)
