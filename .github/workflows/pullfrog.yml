@@ -46,4 +46,4 @@ jobs:
         env:
           AWS_BEARER_TOKEN_BEDROCK: ${{ secrets.AWS_BEARER_TOKEN_BEDROCK }}
           AWS_REGION: us-east-1
-          BEDROCK_MODEL_ID: global.anthropic.claude-opus-5-5
+          BEDROCK_MODEL_ID: global.openai.gpt-6.2-sol
