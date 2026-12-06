@@ -65,6 +65,10 @@ Avoid rhetorical question-and-answer openings, invented compound labels, canned 
 
 Do not hard-wrap prose: write each paragraph as a single line and let the editor soft-wrap it. This applies to Markdown documents, specs, READMEs, and rule files, but not to code, code blocks, or list items, where line breaks are meaningful.
 
+### URLs
+
+Put a space before and after every bare URL in chat. Without the spaces, adjacent characters such as parentheses or Japanese punctuation are often parsed as part of the URL, and the link breaks. Do the same in other prose unless the format forbids it; Markdown link syntax such as `[text](url)` needs no spaces.
+
 ### Humanizer
 
 Before finalizing prose longer than a few paragraphs (documentation, README, specs), read `~/.agents/skills/humanizer/SKILL.md` and remove the AI writing patterns it lists. This does not apply to code comments, commit messages, chat messages, or structured data.
