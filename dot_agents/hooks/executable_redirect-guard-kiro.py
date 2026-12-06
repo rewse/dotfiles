@@ -14,8 +14,10 @@ a relative target in a command that changes directory first.
 Bash and shlex disagree on a few points, which the parsing handles:
 
 - A here-document body is data, so it is left out before tokenizing; an
-  apostrophe in prose would otherwise stop the command from tokenizing. A body
-  that expands $(...) or backticks, or that never ends, is kept.
+  apostrophe in prose would otherwise stop the command from tokenizing. When
+  the hook cannot find where a body ends, or a body that expands $(...) or
+  backticks holds a `>`, a command with `>` is blocked, because quotes in the
+  body may hide or shift a redirect.
 - `<<` inside $((...)) or ((...)) shifts bits and starts no here-document.
 - Bash starts a comment only at a word boundary and ignores quotes inside one,
   while shlex treats `#` as always or never starting a comment. Each check runs
@@ -38,8 +40,8 @@ Bash and shlex disagree on a few points, which the parsing handles:
   a delimiter with a backslash, or one that runs on past a closing quote, does
   not mark the lines after it as a body.
 - A mid-word `#` starts a comment for shlex's comment mode but not for bash,
-  so when the two modes disagree on such a command and a word holds `>`, it is
-  blocked.
+  so when the two modes disagree on such a command outside its comments
+  (without_comments) and a word holds `>`, it is blocked.
 
 The model can set tool_input.cwd, so that value only resolves relative paths
 and never widens the allowed paths. A payload that is not JSON of the expected
@@ -91,6 +93,14 @@ DELIMITER_END = set(" \t;&|()<>")
 # A `#` inside a word, which bash keeps and shlex's comment mode reads as the
 # start of a comment.
 MID_WORD_HASH = re.compile(r"[^\s;&|()<>]#")
+# Characters after which a `#` begins a word, and so a comment.
+WORD_BREAK = set(" \t\n;&|()<>")
+# Text whose quoting without_comments does not model: here-documents,
+# ANSI-C quoting, and nested expansions.
+UNMODELED_QUOTING = re.compile(r"<<|\$'|\$[({]|`")
+# Problems without_heredoc_bodies reports.
+BODY_REDIRECT = "body-redirect"
+UNKNOWN_END = "unknown-end"
 
 
 def allowed_roots(cwd: str) -> list[str]:
@@ -242,27 +252,37 @@ def is_plain_delimiter(line: str, match: re.Match[str]) -> bool:
     )
 
 
-def without_heredoc_bodies(command: str, commenters: str) -> tuple[str, bool]:
-    """Returns (text, certain): the command without here-document bodies.
+def without_heredoc_bodies(command: str, commenters: str) -> tuple[str, str | None]:
+    """Returns (text, problem): the command without here-document bodies.
 
-    certain is False when a body expands $(...) or backticks, which run before
-    the command's redirects, when a body has no closing delimiter, when a
-    delimiter word is not plain (is_plain_delimiter), or when an unquoted body
-    line ends with a backslash, which joins the next line to it so that a
-    delimiter line there does not end the body. A `<<` that the lexer does not
-    see as an operator, such as one inside quotes or arithmetic, starts no
-    body. That includes a line that begins inside a
-    quote opened on an earlier line, which shows as the kept text so far not
-    tokenizing, and a `<<` after text whose quotes shlex may misplace.
+    problem is UNKNOWN_END when the hook cannot tell where a body ends: a body
+    has no closing delimiter, a delimiter word is not plain
+    (is_plain_delimiter), or an unquoted body line ends with a backslash,
+    which joins the next line to it so that a delimiter line there does not
+    end the body. It is BODY_REDIRECT when an unquoted body expands $(...) or
+    backticks, which run before the command's redirects, and holds a `>`;
+    quotes are literal in such a body, so no lexer can place its redirects.
+    Otherwise it is None, and text holds every redirect bash runs.
+    A `<<` that the lexer does not see as an operator, such as one inside
+    quotes or arithmetic, starts no body. That includes a line that begins
+    inside a quote opened on an earlier line, which shows as the kept text so
+    far not tokenizing, and a `<<` after text whose quotes shlex may misplace.
     """
-    kept, pending, certain, depth = [], [], True, 0
+    kept, pending, problem, depth = [], [], None, 0
+    expands = redirects = False
     for line in command.split("\n"):
         if pending:
             strip_tabs, quoted, delimiter = pending[0]
             if (line.lstrip("\t") if strip_tabs else line) == delimiter:
                 pending.pop(0)
-            elif not quoted and ("$(" in line or "`" in line or line.endswith("\\")):
-                certain = False
+                if expands and redirects:
+                    problem = problem or BODY_REDIRECT
+                expands = redirects = False
+            elif not quoted:
+                if line.endswith("\\"):
+                    problem = UNKNOWN_END
+                expands = expands or "$(" in line or "`" in line
+                redirects = redirects or ">" in line
             continue
         match = HEREDOC.search(line)
         in_quote = match is not None and (
@@ -275,12 +295,14 @@ def without_heredoc_bodies(command: str, commenters: str) -> tuple[str, bool]:
         operators = heredoc_operators(line, commenters) if found else []
         if found and operators is not None and len(operators) == len(found):
             if not all(is_plain_delimiter(line, match) for match in found):
-                certain = False
+                problem = UNKNOWN_END
             pending = [
                 (match.group(1) == "-", bool(match.group(2)), match.group(3))
                 for match in found
             ]
-    return "\n".join(kept), certain and not pending
+    if pending:
+        problem = UNKNOWN_END
+    return "\n".join(kept), problem
 
 
 def command_tokens(command: str, commenters: str) -> list[str]:
@@ -288,8 +310,8 @@ def command_tokens(command: str, commenters: str) -> list[str]:
 
     Raises ValueError when the command does not tokenize.
     """
-    text, certain = without_heredoc_bodies(command, commenters)
-    return tokenize(text if certain else command, commenters)
+    text, problem = without_heredoc_bodies(command, commenters)
+    return tokenize(command if problem else text, commenters)
 
 
 def command_words(command: str, commenters: str) -> set[str]:
@@ -370,16 +392,55 @@ def blocked_targets(command: str, root_cwd: str, cwd: str | None = None) -> list
     return list(dict.fromkeys(blocked))
 
 
+def without_comments(command: str) -> str:
+    """Returns the command without the comments bash sees, as far as it can.
+
+    A `#` that begins a word outside quotes starts a comment to the end of the
+    line. Quoting this scan does not model (UNMODELED_QUOTING), or a quote
+    that never closes, returns the command unchanged.
+    """
+    if UNMODELED_QUOTING.search(command):
+        return command
+    kept, index, quote = [], 0, ""
+    while index < len(command):
+        char = command[index]
+        if quote == "'":
+            quote = "" if char == "'" else quote
+        elif char == "\\":
+            kept.append(command[index : index + 2])
+            index += 2
+            continue
+        elif quote == '"':
+            quote = "" if char == '"' else quote
+        elif char in "'\"":
+            quote = char
+        elif char == "#" and (
+            index == 0
+            or (
+                command[index - 1] in WORD_BREAK
+                and command[index - 2 : index] != LINE_CONTINUATION
+            )
+        ):
+            end = command.find("\n", index)
+            index = len(command) if end == -1 else end
+            continue
+        kept.append(char)
+        index += 1
+    return command if quote else "".join(kept)
+
+
 def quoting_hazard(command: str) -> str | None:
     """Returns why the command's redirects cannot be checked, or None.
 
-    shlex does not parse bash's ANSI-C quoting, so with $'...' it may see a
+    A command with `>` is blocked when a here-document's end is unknown or an
+    expanding body holds a `>` (without_heredoc_bodies). shlex does not parse
+    bash's ANSI-C quoting, so with $'...' it may see a
     redirect or here-document boundary inside a string, or a string where bash
     sees a redirect. With $(...), ${...}, or backticks inside double quotes,
     bash parses a nested command whose redirects shlex reads as part of the
     string, so a `>` inside a token counts as a redirect. A backslash-newline
-    outside literal here-document bodies, and a mid-word `#` on which the two
-    COMMENT_MODES disagree, are blocked in a command with `>`.
+    outside literal here-document bodies, and a mid-word `#` outside comments
+    on which the two COMMENT_MODES disagree, are blocked in a command with `>`.
     """
     if ANSI_C_QUOTE in command and (">" in command or "<<" in command):
         return (
@@ -390,8 +451,25 @@ def quoting_hazard(command: str) -> str | None:
         )
     tokens = {}
     for commenters in COMMENT_MODES:
-        text, certain = without_heredoc_bodies(command, commenters)
-        if LINE_CONTINUATION in (text if certain else command) and ">" in command:
+        text, problem = without_heredoc_bodies(command, commenters)
+        if problem == UNKNOWN_END and ">" in command:
+            return (
+                "this command has a redirect and a here-document whose end this"
+                " hook cannot find, because its delimiter has quotes or"
+                " backslashes inside or after the word, a body line ends with a"
+                " backslash, or no line closes it. Use a plain delimiter such as"
+                " <<'EOF' and a closing line of just EOF, or use the write tool"
+                " for the file."
+            )
+        if problem == BODY_REDIRECT:
+            return (
+                "this command has a here-document with an unquoted delimiter"
+                " whose body holds `>` and $(...) or backticks, which bash runs"
+                " with their own redirects. Quote the delimiter, as in"
+                " <<'EOF', so the body stays data, or use the write tool for"
+                " the file."
+            )
+        if LINE_CONTINUATION in (command if problem else text) and ">" in command:
             return (
                 "this command combines a redirect with a backslash-newline, which"
                 " bash removes before reading words and this hook does not. Put"
@@ -403,7 +481,7 @@ def quoting_hazard(command: str) -> str | None:
             continue
     if (
         len(set(map(tuple, tokens.values()))) > 1
-        and MID_WORD_HASH.search(command)
+        and MID_WORD_HASH.search(without_comments(command))
         and any(
             ">" in token and not is_punctuation(token)
             for mode_tokens in tokens.values()
