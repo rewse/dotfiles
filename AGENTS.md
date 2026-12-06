@@ -54,4 +54,4 @@ Before pushing, run `uvx pre-commit run --all-files` and `uv run python -m unitt
 
 ## Zed
 
-Keep keys in `dot_config/zed/private_settings.json`, including nested keys, in the order used by Zed's bundled `default.json` for the installed version.
+Keep keys in `.chezmoitemplates/zed-settings.json`, including nested keys, in the order used by Zed's bundled `default.json` for the installed version. `dot_config/zed/modify_private_settings.json.tmpl` carries `ssh_connections` over from the live file, because Zed appends to it on every new connection; do not add it to the base settings.

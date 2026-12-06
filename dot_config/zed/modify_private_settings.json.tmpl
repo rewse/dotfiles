@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""Renders Zed's settings.json from this repository's base settings.
+
+Zed appends every new server to `ssh_connections` in settings.json, and the
+servers belong to the host rather than to the repository. The script reads the
+live file on stdin as JSONC, keeps its `ssh_connections`, and writes the base
+settings with that key inserted right after the opening brace, where Zed puts
+it, so an unchanged file renders byte for byte. It exits 1 without output when
+the live file cannot be read, so chezmoi stops instead of dropping servers.
+"""
+
+# The macOS system Python 3.9 cannot evaluate `list | None` at import time.
+from __future__ import annotations
+
+import base64
+import json
+import sys
+
+BASE = base64.b64decode(
+    "{{ include ".chezmoitemplates/zed-settings.json" | b64enc }}"
+).decode()
+
+
+def _scan(text: str):
+    """Yields (index, char, in_string) for each character of text."""
+    in_string = False
+    escaped = False
+    for i, char in enumerate(text):
+        yield i, char, in_string
+        if in_string:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+        elif char == '"':
+            in_string = True
+
+
+def _drop_comments(text: str) -> str:
+    out = []
+    i = 0
+    in_string = False
+    while i < len(text):
+        char = text[i]
+        if in_string:
+            if char == "\\":
+                out.append(text[i : i + 2])
+                i += 2
+                continue
+            in_string = char != '"'
+        elif text.startswith("//", i):
+            end = text.find("\n", i)
+            i = len(text) if end < 0 else end
+            continue
+        elif text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            if end < 0:
+                raise ValueError("unterminated block comment")
+            i = end + 2
+            continue
+        else:
+            in_string = char == '"'
+        out.append(char)
+        i += 1
+    return "".join(out)
+
+
+def _drop_trailing_commas(text: str) -> str:
+    out = []
+    for i, char, in_string in _scan(text):
+        if not in_string and char == ",":
+            rest = text[i + 1 :].lstrip(" \t\r\n")
+            if rest[:1] in ("]", "}"):
+                continue
+        out.append(char)
+    return "".join(out)
+
+
+def strip_jsonc(text: str) -> str:
+    """Removes comments, then trailing commas, outside strings."""
+    return _drop_trailing_commas(_drop_comments(text))
+
+
+def ssh_connections(current: str) -> list | None:
+    """Returns the live `ssh_connections`, or None when there are none."""
+    if not current.strip():
+        return None
+    try:
+        settings = json.loads(strip_jsonc(current))
+    except json.JSONDecodeError as error:
+        raise ValueError(f"cannot parse the live settings.json: {error}") from None
+    if not isinstance(settings, dict):
+        raise ValueError("the live settings.json is not an object")
+    connections = settings.get("ssh_connections")
+    if connections is None:
+        return None
+    if not isinstance(connections, list):
+        raise ValueError("ssh_connections is not an array")
+    return connections or None
+
+
+def merge(base: str, connections: list) -> str:
+    """Inserts connections after the first line of base that is only `{`."""
+    lines = base.splitlines(keepends=True)
+    index = next(i for i, line in enumerate(lines) if line.rstrip("\r\n") == "{")
+    value = json.dumps(connections, indent=2, ensure_ascii=False)
+    value = value.replace("\n", "\n  ")
+    lines.insert(index + 1, f'  "ssh_connections": {value},\n')
+    return "".join(lines)
+
+
+def main() -> int:
+    try:
+        connections = ssh_connections(sys.stdin.read())
+    except ValueError as error:
+        print(f"zed settings: {error}", file=sys.stderr)
+        return 1
+    sys.stdout.write(BASE if connections is None else merge(BASE, connections))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
