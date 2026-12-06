@@ -96,7 +96,7 @@ chezmoi update
 ├── dot_config/                   # XDG Base Directory compliant configurations
 ├── private_dot_kiro/             # Kiro CLI settings and configurations
 │   ├── agents/                   # Default agent (main)
-│   ├── hooks/                    # v3 hook definitions and the Otty state script
+│   ├── hooks/                    # v3 hook definitions
 │   ├── settings/                 # CLI settings and tool permissions
 │   ├── skills/                   # Links to shared skills
 │   └── steering/                 # Links to shared rules

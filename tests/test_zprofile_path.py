@@ -98,7 +98,6 @@ class ZshStartupTest(unittest.TestCase):
             "# <<< Safe-chain Initialization",
             "# <<< Midway Key Check",
             "# <<< Post Block",
-            "# >>> otty shell integration >>>",
         )
 
         positions = []

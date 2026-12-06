@@ -45,3 +45,9 @@
 # Kiro no longer posts Otty notifications or arms Otty resume from a hook.
 .agents/hooks/otty-kiro.py
 .kiro/hooks/otty-kiro.json
+
+# Otty is no longer used, so neither its config nor its skill is deployed.
+.agents/skills/otty
+.claude/skills/otty
+.config/otty/config.toml
+.kiro/skills/otty

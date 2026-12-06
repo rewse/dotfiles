@@ -474,14 +474,14 @@ class SettingsTemplateTest(unittest.TestCase):
     def test_settings_template_is_idempotent(self):
         first = self.render("{}")
         self.assertEqual(self.render(first), first)
-        otty = json.loads(first)
-        otty["hooks"]["PreToolUse"].append(
-            {"matcher": "x", "hooks": [{"type": "command", "command": "otty-hook"}]}
+        foreign = json.loads(first)
+        foreign["hooks"]["PreToolUse"].append(
+            {"matcher": "x", "hooks": [{"type": "command", "command": "other-hook"}]}
         )
-        text = json.dumps(otty, indent=2) + "\n"
+        text = json.dumps(foreign, indent=2) + "\n"
         out = self.render(text)
         self.assertEqual(out, text)
-        self.assertIn("otty-hook", out)
+        self.assertIn("other-hook", out)
         removed = json.loads(first)
         del removed["hooks"]["SessionStart"][-1]
         self.assertIn(GATES, self.render(json.dumps(removed)))
@@ -660,12 +660,12 @@ class CodexTest(GatesTestCase):
         self.assertEqual(self.render_codex(first), first)
         extra = json.loads(first)
         extra["hooks"]["PreToolUse"].append(
-            {"matcher": "x", "hooks": [{"type": "command", "command": "otty-hook"}]}
+            {"matcher": "x", "hooks": [{"type": "command", "command": "other-hook"}]}
         )
         text = json.dumps(extra, indent=2) + "\n"
         out = self.render_codex(text)
         self.assertEqual(out, text)
-        self.assertIn("otty-hook", out)
+        self.assertIn("other-hook", out)
         self.assertIn("enforce-uv.sh", out)
         removed = json.loads(first)
         del removed["hooks"]["PostCompact"]

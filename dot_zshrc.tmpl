@@ -72,11 +72,6 @@ if [ -x "$(command -v direnv)" ]; then
 fi
 
 # Zsh Vi Mode
-# Initialize while sourcing, not from the first precmd. Otty's SSH prompt marks
-# re-take zle-line-init in every precmd and call the previous widget, so a
-# lazily initialized zsh-vi-mode would wrap Otty's widget, be wrapped by it in
-# turn, and recurse until FUNCNEST.
-ZVM_INIT_MODE=sourcing
 {{- if eq .chezmoi.os "darwin" }}
 if [[ -f "$(brew --prefix)/opt/zsh-vi-mode/share/zsh-vi-mode/zsh-vi-mode.plugin.zsh" ]]; then
   builtin source "$(brew --prefix)/opt/zsh-vi-mode/share/zsh-vi-mode/zsh-vi-mode.plugin.zsh"
@@ -256,14 +251,3 @@ fi
 # the end of the file on every new version, so keep it in the same form.
 source {{ .chezmoi.homeDir }}/.safe-chain/scripts/init-posix.sh # Safe-chain Zsh initialization script
 {{- end }}
-
-# Otty rewrites this block, and moves it to the end of the file after a blank
-# line, whenever it differs from Otty's own text, so keep it verbatim and last.
-
-# >>> otty shell integration >>>
-# Added by Otty — toggle in Settings > Shell > Shell Integration.
-# Inert unless launched by Otty (it sets $OTTY_SHELL_INTEGRATION).
-if [ -n "$ZSH_VERSION" ] && [ -n "$OTTY_SHELL_INTEGRATION" ] && [ -r "$OTTY_SHELL_INTEGRATION/otty-integration.zsh" ]; then
-  . "$OTTY_SHELL_INTEGRATION/otty-integration.zsh"
-fi
-# <<< otty shell integration <<<
