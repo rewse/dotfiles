@@ -22,7 +22,7 @@
 - `lint.yml` への `gh actions-lock --verify` の job の追加（下の「アプローチ」を参照）
 - Require lockfile ポリシーの有効化
 - Docker イメージの固定方法の変更。lockfile は Docker イメージを固定しないので、`rewse/actions/trufflehog` の `FROM ...@sha256:...` は今のまま残す。trufflehog の Dependabot 自動マージが `version:` のタグとダイジェストを更新しない問題も、この作業では扱わない
-- action のバージョンを上げること。lock するのは今固定しているバージョンである。例外は `stock-price-fetcher` の `rewse/actions/dependabot-review` で、レビューの指示を直したリリースに上げる
+- action のバージョンを上げること。lock するのは今固定しているバージョンである。例外は `stock-price-fetcher` で、下の「`stock-price-fetcher` のバージョンの揃え方」のとおりすべての action を最新に揃える
 
 ## アンチゴール
 
@@ -42,7 +42,7 @@
 - `rewse/actions` の `trufflehog-auto-tag.yml` が許すパスには `.github/workflows/` が含まれる。actions.lock を足しても、イメージ更新の自動タグ付けの条件は変わらない
 - zizmor は lint の中で `GH_TOKEN` を渡して online で動く。online の audit（impostor-commit など）は lockfile のエントリも調べる
 - `stock-price-fetcher` の zizmor は v1.30.1 で、lockfile に対応していない
-- actions.lock のエントリは `owner/repo@ref` をキーにするので、同じ action の別バージョンを別のワークフローで使っていても共存できる。`stock-price-fetcher` には `astral-sh/setup-uv` の v10.2.0 と v10.4.0、`rewse/actions/setup-safe-chain` の v1.1.5 と v2.0.1 が混在しているが、揃えずにそのまま lock する
+- `stock-price-fetcher` のワークフローは、同じ action を別のバージョンで使っていて、他のリポジトリより古いものもある（`astral-sh/setup-uv` は v10.2.0 と v10.4.0、`rewse/actions/setup-safe-chain` は v1.1.5 と v2.0.1、`actions/setup-python` は v7.0.0、`rewse/actions/trufflehog` は v1.1.6、`rewse/actions/dependabot-review` は v2.0.0）。Dependabot の grouped update が揃えるはずの状態なので、ずれていること自体が異常である
 
 ## アプローチ
 
@@ -82,9 +82,15 @@ GitHub の lockfile のドキュメントがレビューで見るよう勧めて
 - `dependabot-review` は `rewse/actions` のリリース（`vX.Y.Z` のタグ）で配る。`stock-price-fetcher` の `dependabot-review.yml` をそのリリースに上げ、`gh actions-lock` で actions.lock を作り直す
 - どちらも、移行後の最初の Dependabot の PR が来る前に反映を終える
 
+### `stock-price-fetcher` のバージョンの揃え方
+
+lock する前に、`stock-price-fetcher` のワークフローのすべての action（再利用ワークフローを含む）を、それぞれの最新のリリースに揃える。最新とは、公開から 96 時間以上たったリリースのうち一番新しいものである。`rewse/*` の action は cooldown の対象外なので、そのときの最新のリリースにする。`rewse/actions/dependabot-review` は、下の「Dependabot の PR のレビュー」で作るリリースに上げる。
+
+揃える前に、なぜ Dependabot が揃えなかったのかを調べる。原因が Dependabot の設定や失敗にあれば、同じ PR で直す。原因を直さないと、移行後も actions.lock が更新されずにまたずれる。
+
 ### 各リポジトリでの作業
 
-- `.github/workflows/` で `gh actions-lock` を実行して actions.lock を作る。step の `uses:` は SHA からタグ（`@vX.Y.Z`）に変わり、指すコミットは変わらない
+- `.github/workflows/` で `gh actions-lock` を実行して actions.lock を作る。step の `uses:` は SHA からタグ（`@vX.Y.Z`）に変わり、指すコミットは変わらない（`stock-price-fetcher` では、先に揃えた最新のバージョンのコミットになる）
 - 再利用ワークフローの呼び出しと `action.yml` は SHA のまま残す
 - `stock-price-fetcher` では、zizmor の pre-commit を他のリポジトリと同じ v1.33.1 に上げる
 - `pre-commit run --all-files`（zizmor は `GH_TOKEN` 付きで online）と `gh actions-lock --verify` が通ることを確かめる
