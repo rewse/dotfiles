@@ -36,7 +36,8 @@ Give every repository a `.github/dependabot.yml` that covers `github-actions` an
 
 ### Every workflow
 
-- Pin every `uses:`, including reusable workflows, to a full commit SHA followed by `# vX.Y.Z`. Do not reference tags or branches, because a tag can be moved to malicious code; Dependabot keeps the pins current.
+- In a repository with `.github/workflows/actions.lock`, write each workflow step's `uses:` with a full version tag (`@vX.Y.Z`). `gh actions-lock` pins each tag, and the actions it uses in turn, to a commit in the lockfile; rerun it after adding or removing a `uses:`, and never edit the lockfile by hand. Dependabot updates the lockfile together with the tag.
+- Pin reusable workflow calls (`jobs.<id>.uses`) and every `uses:` inside an `action.yml` to a full commit SHA followed by `# vX.Y.Z` in every repository, because the lockfile covers neither, and pin every `uses:` this way in a repository without the lockfile. Never reference a branch or a partial tag such as `v4`.
 - Set top-level `permissions` to `contents: read` and grant anything more on the job that needs it.
 - Set `persist-credentials: false` on `actions/checkout`.
 - Give every job a `name`.
@@ -46,13 +47,13 @@ Give every repository a `.github/dependabot.yml` that covers `github-actions` an
 
 ### Specific workflows
 
-Every repository has `gitleaks.yml`, `pullfrog.yml`, and `trufflehog.yml`, every private repository has `dependabot-review.yml`, and every repository with a lockfile has `dependency-scan.yml`.
+Every repository has `gitleaks.yml`, `pullfrog.yml`, and `trufflehog.yml`, every private repository has `dependabot-review.yml`, and every repository with a package lockfile (`uv.lock` or `package-lock.json`) has `dependency-scan.yml`.
 
 - `dependabot-review.yml`, in a private repository only, calls `rewse/actions/dependabot-review`. It needs the Dependabot secrets from [New repository setup](#new-repository-setup).
 - `pullfrog.yml` is the workflow that Pullfrog dispatches on the default branch. Keep the `workflow_dispatch` inputs `prompt` and `name` of Pullfrog's template, because Pullfrog's server sends them. Before the `pullfrog/pullfrog` step, run `astral-sh/setup-uv`, `rewse/actions/setup-safe-chain`, and, in a repository that uses npm, `actions/setup-node`, so the pre-push hook can run the repository's checks. Pass `AWS_REGION`, `BEDROCK_MODEL_ID`, and the secret `AWS_BEARER_TOKEN_BEDROCK` to that step in `env:`, and give the job `id-token: write`. Add any service the tests need, as `rewse/gnucash-quick-expense` does for PostgreSQL.
 - `gitleaks.yml` runs on push, pull request, and a weekly schedule.
 - `trufflehog.yml` runs as a weekly sweep through `rewse/actions/trufflehog`, which pins the TruffleHog image so that Dependabot updates it with the action. Exclude a detector (`--exclude-detectors`) or a path (`--exclude-paths`) in its `extra-args` only in a repository where it reported a false positive, and state the reason in a comment.
-- `dependency-scan.yml`, in every repository with a lockfile, installs dependencies through Aikido Safe Chain and calls the OSV-Scanner reusable workflow, but on pull requests calls `osv-scanner-reusable-pr.yml` instead, which fails only on vulnerabilities the pull request introduces, so one already on the default branch does not block every pull request, including the one that fixes it. Pass `upload-sarif: false` in a private repository, since Code Scanning there requires GitHub Code Security.
+- `dependency-scan.yml`, in every repository with a package lockfile, installs dependencies through Aikido Safe Chain and calls the OSV-Scanner reusable workflow, but on pull requests calls `osv-scanner-reusable-pr.yml` instead, which fails only on vulnerabilities the pull request introduces, so one already on the default branch does not block every pull request, including the one that fixes it. Pass `upload-sarif: false` in a private repository, since Code Scanning there requires GitHub Code Security.
 - `lint.yml` runs `uvx --with pre-commit-uv==4.3.0 pre-commit@4.6.2 run --all-files` after `rewse/actions/setup-safe-chain`, so the hook environments are installed through Safe Chain. Set setup-uv's `cache-dependency-glob` to `.github/workflows/lint.yml` and `.pre-commit-config.yaml`, because the job runs only the tools pinned there and the default globs match only project dependency files, or none, which leaves the cache never invalidated.
 - `test.yml` runs the tests; do not run them in `dependency-scan.yml`.
 
