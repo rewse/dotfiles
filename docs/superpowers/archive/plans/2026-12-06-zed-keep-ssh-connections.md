@@ -8,7 +8,7 @@
 
 **Tech Stack:** chezmoi の modify スクリプトとテンプレート（`include`、`b64enc`）、Python 3.9 以上の標準ライブラリ、`unittest`。
 
-**Spec:** `docs/superpowers/specs/2026-12-06-zed-keep-ssh-connections-design.md`
+**Spec:** `docs/superpowers/archive/specs/2026-12-06-zed-keep-ssh-connections-design.md`
 
 ## Global Constraints
 
