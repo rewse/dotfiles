@@ -51,17 +51,15 @@ class SshKeyTest(unittest.TestCase):
         )
 
     @unittest.skipUnless(shutil.which("chezmoi"), "needs chezmoi")
-    def test_macs_reach_github_over_https(self) -> None:
-        self.assertEqual(
-            insteadof({"os": "darwin", "hostname": "youth", "homeDir": "/Users/test"}),
-            "git@github.com:",
-        )
-
-    @unittest.skipUnless(shutil.which("chezmoi"), "needs chezmoi")
-    def test_linux_hosts_reach_github_over_ssh(self) -> None:
-        self.assertEqual(
-            insteadof({"os": "linux", "hostname": "fox", "homeDir": "/home/test"}), ""
-        )
+    def test_every_host_reaches_github_over_https(self) -> None:
+        for chezmoi_data in (
+            {"os": "darwin", "hostname": "youth", "homeDir": "/Users/test"},
+            {"os": "linux", "hostname": "alfa", "homeDir": "/home/test"},
+            {"os": "linux", "hostname": "fox", "homeDir": "/home/test"},
+            {"os": "linux", "hostname": "hotel", "homeDir": "/home/test"},
+        ):
+            with self.subTest(hostname=chezmoi_data["hostname"]):
+                self.assertEqual(insteadof(chezmoi_data), "git@github.com:")
 
 
 def rendered_lines(name: str, chezmoi_data: dict[str, str]) -> list[str]:
