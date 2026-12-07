@@ -160,6 +160,13 @@ install_skills_claude_only anthropics/skills pdf
 # Blader Humanizer
 install_skills blader/humanizer humanizer
 
+# Deepanshu Mishra Leaf. ansible installs the leaf CLI these skills drive.
+# leaf-plan and leaf-review trigger after writing a plan or finishing a change,
+# the same moments the superpowers planning and code-review skills own, and
+# hand the review to a leaf pane instead. The leaf skill still covers
+# `leaf plan` and `leaf review`, and `leaf agent skill <name>` prints the two.
+install_skills DeepanshuMishraa/leaf leaf leaf-config leaf-sim
+
 # Firecrawl anydoc
 install_skills firecrawl/anydoc convert-documents-to-markdown
 
