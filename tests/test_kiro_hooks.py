@@ -615,7 +615,7 @@ class RedirectGuardKiroTest(unittest.TestCase):
 
     def test_runs_under_the_macos_system_python(self) -> None:
         if not SYSTEM_PYTHON.exists():
-            self.skipTest("needs the macOS system Python")
+            self.skipTest("needs the system Python")
         (self.home / ".aws").mkdir()
         (self.home / ".aws" / "config").write_text("")
         for command, code in (
@@ -833,15 +833,20 @@ class RexKiroReportTest(unittest.TestCase):
             )
         )
 
-    @unittest.skipUnless(sys.platform == "darwin", "needs macOS")
+    @unittest.skipUnless(sys.platform in ("darwin", "linux"), "needs macOS or Linux")
     def test_process_args_keeps_spaces_and_quotes(self) -> None:
-        argv = [sys.executable, "-c", "import time; time.sleep(30)", "a b", "c'd"]
-        child = subprocess.Popen(argv)
+        code = "import time; print(flush=True); time.sleep(30)"
+        argv = [sys.executable, "-c", code, "a b", "c'd"]
+        child = subprocess.Popen(argv, stdout=subprocess.PIPE)
+        assert child.stdout is not None
+        self.addCleanup(child.stdout.close)
         self.addCleanup(child.wait)
         self.addCleanup(child.kill)
+        # Until the child has exec'd, its argv is still the test runner's.
+        child.stdout.readline()
         self.assertEqual(self.rex.process_args(child.pid), argv)
 
-    @unittest.skipUnless(sys.platform == "darwin", "needs macOS")
+    @unittest.skipUnless(sys.platform in ("darwin", "linux"), "needs macOS or Linux")
     def test_ps_lookup_reads_a_child(self) -> None:
         child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
         self.addCleanup(child.wait)
@@ -850,6 +855,11 @@ class RexKiroReportTest(unittest.TestCase):
         self.assertEqual((proc.pid, proc.ppid), (child.pid, os.getpid()))
         self.assertTrue(proc.name.lower().startswith("python"))
         self.assertIsNone(self.rex.ps_lookup(999999))
+
+    @unittest.skipUnless(sys.platform in ("darwin", "linux"), "needs macOS or Linux")
+    def test_ps_lookup_reports_no_tty_for_a_daemon(self) -> None:
+        # ps prints ?? on macOS and ? on Linux for a process without a tty.
+        self.assertIsNone(self.rex.ps_lookup(1).tty)
 
 
 class RexKiroMainTest(unittest.TestCase):
@@ -928,7 +938,7 @@ class RexKiroMainTest(unittest.TestCase):
             [("SessionStart", hook), ("Stop", hook)],
         )
 
-    @unittest.skipUnless(SYSTEM_PYTHON.exists(), "needs the macOS system Python")
+    @unittest.skipUnless(SYSTEM_PYTHON.exists(), "needs the system Python")
     def test_runs_on_the_system_python(self) -> None:
         # An id that is not a Kiro session id walks the real process table
         # but never writes, even when the tests run inside a Kiro pane.
@@ -942,7 +952,7 @@ class RexKiroMainTest(unittest.TestCase):
         )
         self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
 
-    @unittest.skipUnless(SYSTEM_PYTHON.exists(), "needs the macOS system Python")
+    @unittest.skipUnless(SYSTEM_PYTHON.exists(), "needs the system Python")
     def test_process_args_on_the_system_python(self) -> None:
         code = (
             "import importlib.util, os, sys\n"
@@ -960,7 +970,7 @@ class RexKiroMainTest(unittest.TestCase):
         self.assertEqual((result.returncode, result.stderr), (0, ""))
         self.assertIn("python", result.stdout.lower())
 
-    @unittest.skipUnless(SYSTEM_PYTHON.exists(), "needs the macOS system Python")
+    @unittest.skipUnless(SYSTEM_PYTHON.exists(), "needs the system Python")
     def test_launch_runs_on_the_system_python(self) -> None:
         # An exited pid makes launch return at its first lookup and write
         # nothing, so the run only proves the script loads and dispatches.
@@ -1254,17 +1264,16 @@ class ChezmoiIgnoreTest(unittest.TestCase):
         self.assertNotIn(".kiro/hooks/otty-state.sh", linux)
         self.assertNotIn(".kiro/hooks", linux)
 
-    def test_linux_ignores_rex_files(self) -> None:
+    def test_linux_deploys_rex_files(self) -> None:
+        # Linux hosts run Rex servers, so Kiro sessions there resume too.
         text = CHEZMOIIGNORE.read_text()
-        start = text.index("{{- else }}\n")
-        linux = text[start : text.index("{{- end }}", start)].splitlines()
         for path in (
             ".agents/hooks/rex-kiro.py",
             ".kiro/hooks/rex-kiro.json",
             ".local/libexec/rex-kiro",
         ):
             with self.subTest(path=path):
-                self.assertIn(path, linux)
+                self.assertNotIn(path, text.splitlines())
 
     def test_rex_config_follows_rex_install(self) -> None:
         # A Linux host running a Rex server reads its own init.lua.
@@ -1316,9 +1325,14 @@ class RexKiroPathTest(unittest.TestCase):
                         text.index(WRAPPER_PATH),
                     )
 
-    def test_linux_does_not_add_the_wrapper_dir(self) -> None:
-        text = self.render({"hostname": "fox", "os": "linux"})
-        self.assertNotIn("rex-kiro", text)
+    def test_wrapper_dir_comes_first_on_linux(self) -> None:
+        for hostname in ("alfa", "fox", "hotel"):
+            with self.subTest(hostname=hostname):
+                text = self.render({"hostname": hostname, "os": "linux"})
+                self.assertIn(WRAPPER_PATH, text)
+                self.assertLess(
+                    text.rindex("zprofile.post.zsh"), text.index(WRAPPER_PATH)
+                )
 
 
 if __name__ == "__main__":

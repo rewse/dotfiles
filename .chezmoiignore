@@ -14,14 +14,11 @@ tests
 git
 {{- end }}
 {{- else }}
-.agents/hooks/rex-kiro.py
 .agents/skills/obsidian-ops
 .claude/skills/obsidian-ops
 .config/1Password/ssh/agent.toml
 .config/karabiner
-.kiro/hooks/rex-kiro.json
 .kiro/skills/obsidian-ops
-.local/libexec/rex-kiro
 git
 Library
 {{- end }}

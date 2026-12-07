@@ -32,12 +32,10 @@ if [[ -d "${HOME}/.local/bin" ]]; then
 fi
 {{- end }}
 
-{{ if eq .chezmoi.os "darwin" -}}
 # Rex resumes programs through the login shell's PATH, so the kiro-cli wrapper
 # must come before every other kiro-cli.
 if [[ -d "${HOME}/.local/libexec/rex-kiro" ]]; then
   path=("${HOME}/.local/libexec/rex-kiro" $path)
 fi
-{{- end }}
 
 # >>>

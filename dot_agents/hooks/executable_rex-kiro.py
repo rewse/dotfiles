@@ -134,7 +134,9 @@ def ps_lookup(pid: int) -> Process | None:
     if len(fields) != 3:
         return None
     ppid, tty, comm = fields
-    return Process(pid, int(ppid), None if tty == "??" else tty, os.path.basename(comm))
+    # ps prints ?? on macOS and ? on Linux for a process without a tty.
+    no_tty = tty in ("?", "??")
+    return Process(pid, int(ppid), None if no_tty else tty, os.path.basename(comm))
 
 
 def find_kiro(pid: int, lookup) -> Process | None:
@@ -151,9 +153,31 @@ def find_kiro(pid: int, lookup) -> Process | None:
 
 
 def process_args(pid: int) -> list[str] | None:
-    """Returns the exact argv of a process from sysctl KERN_PROCARGS2."""
-    if sys.platform != "darwin":
+    """Returns the exact argv of a process."""
+    if sys.platform == "linux":
+        return _linux_process_args(pid)
+    if sys.platform == "darwin":
+        return _darwin_process_args(pid)
+    return None
+
+
+def _linux_process_args(pid: int) -> list[str] | None:
+    """Returns the argv of a process from /proc/PID/cmdline."""
+    try:
+        with open(f"/proc/{pid}/cmdline", "rb") as f:
+            raw = f.read()
+    except OSError:
         return None
+    if not raw.endswith(b"\0"):
+        return None
+    try:
+        return [word.decode() for word in raw[:-1].split(b"\0")]
+    except UnicodeDecodeError:
+        return None
+
+
+def _darwin_process_args(pid: int) -> list[str] | None:
+    """Returns the exact argv of a process from sysctl KERN_PROCARGS2."""
     libc = ctypes.CDLL(None, use_errno=True)
     mib = (ctypes.c_int * 3)(CTL_KERN, KERN_PROCARGS2, pid)
     size = ctypes.c_size_t(0)

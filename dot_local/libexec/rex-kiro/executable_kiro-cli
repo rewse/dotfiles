@@ -33,9 +33,9 @@ if [[ -n "${OSC7577_TOKEN:-}" && "${1:-}" == chat ]]; then
         if [[ "${argument}" == --resume-id || "${argument}" == --resume-id=* ]]; then
             hook="${HOME}/.agents/hooks/rex-kiro.py"
             if [[ -x "${hook}" ]]; then
-                # The subshell exits at once, so launchd adopts the report
-                # rather than kiro-cli, which never reaps it. $$ stays the
-                # wrapper's pid inside the subshell.
+                # The subshell exits at once, so init (launchd or systemd)
+                # adopts the report rather than kiro-cli, which never reaps
+                # it. $$ stays the wrapper's pid inside the subshell.
                 ( "${hook}" launch "$$" </dev/null >/dev/null 2>&1 & )
             fi
             break
