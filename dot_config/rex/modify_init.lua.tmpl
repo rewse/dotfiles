@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Renders Rex's init.lua from this repository's base config.
+
+Leaf (`leaf rex install`) appends a managed block to init.lua, from a
+`-- >>> leaf >>>` line to a `-- <<< leaf <<<` line, and rewrites it whenever it
+starts and whenever a document opens or closes, because Rex refetches palette
+actions only when init.lua changes. The script reads the live file on stdin,
+keeps only that block, and writes the base config followed by a blank line and
+the block, the layout Leaf itself writes, so a file Leaf has just updated
+renders byte for byte.
+"""
+
+# The macOS system Python 3.9 cannot evaluate `str | None` at import time.
+from __future__ import annotations
+
+import base64
+import sys
+
+BASE = base64.b64decode(
+    "{{ include ".chezmoitemplates/rex-init.lua" | b64enc }}"
+).decode()
+BEGIN = "-- >>> leaf >>>"
+END = "-- <<< leaf <<<"
+
+
+def leaf_block(text: str) -> str | None:
+    """Returns Leaf's managed block with its line endings, or None."""
+    lines = text.splitlines(keepends=True)
+    start = next((i for i, line in enumerate(lines) if line.startswith(BEGIN)), None)
+    if start is None:
+        return None
+    end = next(
+        (i for i in range(start + 1, len(lines)) if lines[i].startswith(END)), None
+    )
+    if end is None:
+        return None
+    block = "".join(lines[start : end + 1])
+    return block if block.endswith("\n") else block + "\n"
+
+
+def main() -> int:
+    block = leaf_block(sys.stdin.read())
+    sys.stdout.write(BASE if block is None else BASE.rstrip("\n") + "\n\n" + block)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
