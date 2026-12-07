@@ -5,7 +5,7 @@ name: mcporter
 {{- $internalDescription := joinPath $internal "skill-description.txt" }}
 {{- $internalServers := joinPath $internal "skill-servers.md" }}
 {{- $internalTips := joinPath $internal "skill-tips.md" }}
-description: Interact with external services using mcporter CLI, which connects to MCP servers. Use when the user wants to automate a browser via Chrome DevTools, create or view draw.io diagrams, control Home Assistant devices and automations, manage TickTick tasks and projects, query Zabbix monitoring, or manage a UniFi network — even if they don't mention "mcporter" explicitly.{{ if stat $internalDescription }} {{ include $internalDescription | trim }}{{ end }}
+description: Interact with external services using mcporter CLI, which connects to MCP servers. Use when the user wants to automate a browser via Chrome DevTools, create or view draw.io diagrams, look up places, routes, or weather on Google Maps, control Home Assistant devices and automations, manage TickTick tasks and projects, query Zabbix monitoring, or manage a UniFi network — even if they don't mention "mcporter" explicitly.{{ if stat $internalDescription }} {{ include $internalDescription | trim }}{{ end }}
 ---
 
 # mcporter
@@ -27,6 +27,7 @@ The following is for reference only. Trust the output of `mcporter list` for the
 - `chrome-devtools` — Browser automation via Chrome DevTools Protocol: click, navigate, fill forms, take screenshots/snapshots, evaluate JS, Lighthouse audits, performance traces, network/console inspection, and more
 - `drawio` — Open draw.io editor with diagrams from XML, CSV, or Mermaid syntax
 - `exa` — AI-powered web search and page content extraction via Exa; supports semantic queries and category filters (company, people)
+- `google-maps` — Google Maps Experience agent tools: place search, search along a route, route distance and duration, weather, air quality, and pollen, and resolving place names or Maps URLs to place IDs
 - `home-assistant` — Home Assistant smart home control: entities, devices, areas, automations, scripts, services, HACS, dashboards, history, statistics, templates, todo lists, zones, backups, and more
 - `ticktick` — TickTick task management: projects, tasks (create, update, complete, search, filter, batch), checklists, reminders, recurring tasks, and user preferences
 - `unifi-network` — UniFi Network Controller: WiFi networks, clients, devices, switches, APs, firewall, VPN, routing, and statistics, and more
@@ -52,6 +53,7 @@ mcporter call <server>.<tool> [key=value ...] 2>&1 | cat
 - When looking up tools with `--schema`, chain multiple `rg` commands to AND-search by keywords (e.g., `rg -B20 -A20 "room" | rg -B20 -A20 "booking"`). A single keyword often matches too many tools and wastes context
 - When creating `ticktick` tasks, omit `startDate` and `dueDate` time components unless the user explicitly specifies a time. Use date-only values (e.g., `2026-06-08`) to avoid unnecessary reminders.
 - When creating tasks in `ticktick` or `aws-outlook-mcp`, write titles in English using imperative mood (e.g., "Review PR feedback", "Submit expense report").
+- `google-maps` bills a call at the Pro rate when it uses `search_along_route`, `include_extended_details`, `page_size` above 5, `ROUTING_PREFERENCE_TRAFFIC_AWARE_OPTIMAL`, more than 10 `intermediate_waypoints`, `POLLEN`, or past `AIR_QUALITY`. Use these only when the user's request needs them, and cite the `googleMapsLinks` sources from the result.
 - `unifi-network` uses a two-step workflow: call `unifi_tool_index` to discover tools, then `unifi_execute` to run them. Use parentheses syntax: `mcporter call 'unifi-network.unifi_execute(tool: "unifi_list_clients")'`
 {{- if stat $internalTips }}
 {{ include $internalTips | trim }}

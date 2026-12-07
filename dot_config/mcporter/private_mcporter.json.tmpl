@@ -35,6 +35,12 @@
     "exa": {
       "url": "https://mcp.exa.ai/mcp"
     },
+    "google-maps": {
+      "url": "https://mapstools.googleapis.com/mcp",
+      "headers": {
+        "X-Goog-Api-Key": "{{ onepasswordRead "op://chezmoi/acfndi5tzqxfszdrwsyirzqcwi/credential" }}"
+      }
+    },
     "home-assistant": {
       "command": "uvx",
       "args": [
