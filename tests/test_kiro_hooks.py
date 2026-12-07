@@ -1260,12 +1260,22 @@ class ChezmoiIgnoreTest(unittest.TestCase):
         linux = text[start : text.index("{{- end }}", start)].splitlines()
         for path in (
             ".agents/hooks/rex-kiro.py",
-            ".config/rex",
             ".kiro/hooks/rex-kiro.json",
             ".local/libexec/rex-kiro",
         ):
             with self.subTest(path=path):
                 self.assertIn(path, linux)
+
+    def test_rex_config_follows_rex_install(self) -> None:
+        # A Linux host running a Rex server reads its own init.lua.
+        text = CHEZMOIIGNORE.read_text()
+        start = text.index("{{- else }}\n")
+        linux = text[start : text.index("{{- end }}", start)].splitlines()
+        self.assertNotIn(".config/rex", linux)
+        self.assertRegex(
+            text,
+            r'\{\{- if not \(lookPath "rex"\) \}\}\n(\{\{-? /\*.*\*/ ?\}\}\n)?\.config/rex\n',
+        )
 
     def test_removes_otty_state_hooks(self) -> None:
         lines = (REPO_ROOT / ".chezmoiremove").read_text().splitlines()
