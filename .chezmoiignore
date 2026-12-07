@@ -20,13 +20,17 @@ git
 .claude/skills/obsidian-ops
 .config/1Password/ssh/agent.toml
 .config/karabiner
-.config/rex
 .kiro/hooks/otty-kiro.json
 .kiro/hooks/rex-kiro.json
 .kiro/skills/obsidian-ops
 .local/libexec/rex-kiro
 git
 Library
+{{- end }}
+
+{{- if not (lookPath "rex") }}
+{{- /* A Rex server reads its own init.lua, so remote sessions need it too. */}}
+.config/rex
 {{- end }}
 
 {{- if ne .chezmoi.hostname "7cf34ded5d65" }}
