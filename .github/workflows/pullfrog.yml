@@ -32,15 +32,15 @@ jobs:
 
       # The pre-push hook runs pre-commit and the tests through uv and Safe Chain.
       - name: Install uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
           enable-cache: false
 
       - name: Setup Aikido Safe Chain
-        uses: rewse/actions/setup-safe-chain@50481d31cf947dfb5e1af81cd829c903a33a549e  # v2.0.1
+        uses: rewse/actions/setup-safe-chain@ae0972e408b1c7ec19af1cad1cff9894dce1f8d6  # v2.1.1
 
       - name: Run agent
-        uses: pullfrog/pullfrog@3207e8e5d5908a538e44a1ccf36ef9e14002e400  # v0.1.152
+        uses: pullfrog/pullfrog@4c869d474c6dbee54234b6d311124eedcec9729b  # v0.1.167
         with:
           prompt: ${{ inputs.prompt }}
         env:
