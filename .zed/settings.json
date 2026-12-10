@@ -7,6 +7,6 @@
     "TOML": ["*.toml.tmpl"],
     "YAML": ["*.yaml.tmpl"],
     "Shell Script": ["dot_zprofile.tmpl", "dot_zshenv.tmpl", "dot_zshrc.tmpl", "*.sh.tmpl"],
-    "SSH Config": ["**/private_dot_ssh/config.tmpl"],
+    "SSH Config": ["**/private_dot_ssh/private_config.tmpl"],
   },
 }

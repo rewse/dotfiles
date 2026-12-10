@@ -10,7 +10,7 @@ import unittest
 from tests import chezmoi_template
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
-SSH_CONFIG = REPO_ROOT / "private_dot_ssh" / "config.tmpl"
+SSH_CONFIG = REPO_ROOT / "private_dot_ssh" / "private_config.tmpl"
 SSH = shutil.which("ssh")
 ALFA_HOSTS = ("alfa", "alfa.rewse.jp", "alfa-vnc", "alfa-rewse-pg", "alfa-northwind")
 
