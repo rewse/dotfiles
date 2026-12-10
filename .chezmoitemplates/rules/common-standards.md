@@ -140,6 +140,12 @@ When a URL fetch is denied (403, access denied, bot block), retry with `tvly ext
 
 Use `tvly` for web search, not a built-in web search or fetch tool. Before running `tvly`, read the `tavily-research` skill for `tvly research` or the `tavily-search` skill for any other subcommand, including the reference it points to for that subcommand, and follow its guidance on flags and output handling.
 
+## Dependency Cooldown Standards
+
+Do not adopt a third-party release until 96 hours after it was published, or longer where a repository or tool enforces a longer minimum age.
+
+Adopt a fix release before that only when the vendor officially asks users to update to it now: the vendor's own security advisory, release notes, blog, or post from its official account must say so explicitly, as in "update now" or "upgrade immediately". An advisory that only says the issue is fixed in a version does not qualify. Apply the exception only to the versions the notice names, and put the notice's URL in the commit message or pull request body that adopts them. Evidence the user supplies is enough; show the user any evidence you found yourself before adopting the release.
+
 ## Configuration Management Standards
 
 Make persistent changes to managed configuration in the repository that manages it and apply them from there, not by editing the deployed local file. Read the repository's `AGENTS.md` before editing it.
