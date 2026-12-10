@@ -6,7 +6,7 @@
 set -uo pipefail
 
 CACHE_ENV="{{ .chezmoi.homeDir }}/.config/environment/cache.sh"
-REAL_CONTAINER="/opt/homebrew/bin/container"
+REAL_CONTAINER="/usr/local/bin/container"
 
 if [ ! -x "${REAL_CONTAINER}" ]; then
     echo "container: upstream CLI not found at ${REAL_CONTAINER}" >&2

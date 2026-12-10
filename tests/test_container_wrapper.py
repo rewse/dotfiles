@@ -72,7 +72,7 @@ class ContainerWrapperTest(unittest.TestCase):
         )
         wrapper = root / "container"
         rendered = self.render(WRAPPER, home=home).replace(
-            "/opt/homebrew/bin/container", str(real_container)
+            "/usr/local/bin/container", str(real_container)
         )
         self.assertNotIn(str(pathlib.Path.home()), rendered)
         self.write_executable(wrapper, rendered)
@@ -97,6 +97,14 @@ class ContainerWrapperTest(unittest.TestCase):
                 value.decode() for value in calls.read_bytes().split(b"\0") if value
             ]
         return result, actual
+
+    # ansible-playbooks installs Apple's signed package into /usr/local; the
+    # Homebrew build cannot read registry credentials from the keychain.
+    def test_wraps_the_signed_package_cli(self) -> None:
+        rendered = self.render(WRAPPER)
+
+        self.assertIn('REAL_CONTAINER="/usr/local/bin/container"', rendered)
+        self.assertNotIn("/opt/homebrew/bin/container", rendered)
 
     def test_injects_external_app_root_for_default_start(self) -> None:
         result, arguments = self.run_wrapper(["system", "start", "--debug"])
