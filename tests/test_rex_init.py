@@ -168,6 +168,15 @@ class RexSshAgentActionsTest(unittest.TestCase):
             self.lua('rex_ssh_agent.start_forward({ "/bin/sleep", "3" })'), "started"
         )
 
+    def test_notify_argv_passes_the_message_as_an_argument(self) -> None:
+        # The message travels in argv, so quotes in it need no AppleScript
+        # escaping.
+        message = 'Forward to "home" failed'
+        argv = self.lua(f"rex_ssh_agent.notify_argv({json.dumps(message)})")
+        self.assertEqual(argv[0], "/usr/bin/osascript")
+        self.assertEqual(argv[-2:], ["--", message])
+        self.assertIn("display notification (item 1 of argv)", " ".join(argv))
+
     def test_forwards_to_close_picks_only_1password_forwards(self) -> None:
         listing = {
             "forwards": [

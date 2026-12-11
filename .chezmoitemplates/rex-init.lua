@@ -89,42 +89,80 @@ end
 function rex_ssh_agent.start_forward(argv)
   local handle, err = rex.exec.start(argv, { detach = true })
   if not handle then
-    error("rex forward ssh-agent did not start: " .. err)
+    error("rex forward ssh-agent did not start: " .. err, 0)
   end
   local result = handle:wait(1)
   if result then
-    error("rex forward ssh-agent exited: " .. result.stderr)
+    error("rex forward ssh-agent exited: " .. result.stderr, 0)
   end
   return "started"
+end
+
+-- Returns the argv that shows message as a macOS notification. Rex offers
+-- actions no way to show a message, and a palette action or key otherwise
+-- gives no sign that it worked. The message is passed in argv so it needs no
+-- AppleScript quoting.
+function rex_ssh_agent.notify_argv(message)
+  return {
+    "/usr/bin/osascript",
+    "-e", "on run argv",
+    "-e", 'display notification (item 1 of argv) with title "Rex SSH Agent"',
+    "-e", "end run",
+    "--", message,
+  }
+end
+
+local function notify(message)
+  rex.exec(rex_ssh_agent.notify_argv(message), { timeout = 5 })
+end
+
+-- Runs fn(ctx), shows the message it returns, and shows its error instead
+-- when it fails.
+local function run_with_notice(fn)
+  return function(ctx)
+    local ok, result = pcall(fn, ctx)
+    if not ok then
+      local message = tostring(result)
+      notify(message)
+      error(message, 0)
+    end
+    notify(result)
+  end
+end
+
+local function target(ctx)
+  return ctx.server or "this Mac"
 end
 
 rex.action({
   name = "forward_ssh_agent",
   title = "Forward SSH Agent to This Session",
   category = "SSH",
-  run = function(ctx)
+  run = run_with_notice(function(ctx)
     rex_ssh_agent.start_forward(rex_ssh_agent.forward_argv(ctx))
-  end,
+    return "Forwarding the SSH agent to " .. target(ctx)
+  end),
 })
 
 rex.action({
   name = "stop_ssh_agent_forward",
   title = "Stop SSH Agent Forward",
   category = "SSH",
-  run = function(ctx)
+  run = run_with_notice(function(ctx)
     local listed, err = rex.exec(rex_ssh_agent.list_argv(ctx), { timeout = 10 })
     if not listed or not listed.ok then
-      error("rex forward ls failed: " .. (err or listed.stderr))
+      error("rex forward ls failed: " .. (err or listed.stderr), 0)
     end
     local ids = rex_ssh_agent.forwards_to_close(rex.json.decode(listed.stdout))
     if #ids == 0 then
-      return
+      return "No SSH agent forward to stop on " .. target(ctx)
     end
     local closed, close_err = rex.exec(rex_ssh_agent.close_argv(ctx, ids), { timeout = 10 })
     if not closed or not closed.ok then
-      error("rex forward close failed: " .. (close_err or closed.stderr))
+      error("rex forward close failed: " .. (close_err or closed.stderr), 0)
     end
-  end,
+    return "Stopped the SSH agent forward to " .. target(ctx)
+  end),
 })
 
 rex.bind("shift+cmd+a", "forward_ssh_agent")
