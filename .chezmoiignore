@@ -35,6 +35,11 @@ Library
 .config/git/ignore
 {{- end }}
 
+{{- if ne .chezmoi.os "darwin" }}
+{{- /* ~/.ssh/config runs it only on macOS. */}}
+.local/bin/rex-forwarded-agent
+{{- end }}
+
 {{- if ne .chezmoi.hostname "youth" }}
 .local/bin/cleanup-local-cache-fallbacks
 .local/bin/container

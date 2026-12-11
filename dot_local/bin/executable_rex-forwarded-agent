@@ -1,0 +1,23 @@
+#!/bin/sh
+#
+# Exits 0 when SSH_AUTH_SOCK leads to an agent that `rex forward ssh-agent`
+# brought from another Mac, for ssh's Match exec.
+#
+# Every Rex terminal has a socket of its own. While a forward runs, it leads to
+# the forwarded agent; otherwise Rex connects it to the agent of the Mac the
+# server runs on, the launchd agent, which other tools may fill with keys. A
+# socket whose keys match the launchd agent's is therefore not a forward. The
+# timeouts cover a forward whose other end vanished without closing the
+# connection, which leaves the agent silent.
+
+case ${SSH_AUTH_SOCK:-} in
+*/rex/agent/*) ;;
+*) exit 1 ;;
+esac
+keys=$(/usr/bin/timeout 2 ssh-add -L 2>/dev/null) || exit 1
+own=$(launchctl getenv SSH_AUTH_SOCK)
+if [ -n "$own" ]; then
+    own_keys=$(SSH_AUTH_SOCK=$own /usr/bin/timeout 2 ssh-add -L 2>/dev/null)
+    [ "$keys" = "$own_keys" ] && exit 1
+fi
+exit 0
