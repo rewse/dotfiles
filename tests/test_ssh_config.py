@@ -356,12 +356,21 @@ class SshForwardedAgentTest(unittest.TestCase):
             for hostname in ("test", "7cf34ded5d65")
         ]
 
-    def assert_agent(self, expected: str, **agents: str) -> None:
+    def assert_agent(
+        self, expected: str, auth_sock: str, rex_keys: str = "", own_keys: str = ""
+    ) -> None:
         for rendered in self.macs():
             for host in MANAGED_SERVERS + OTHER_HOSTS:
-                with self.subTest(host=host, **agents):
+                with self.subTest(host=host, rex_keys=rex_keys, own_keys=own_keys):
                     self.assertEqual(
-                        rendered.options(host, "identityagent", **agents), {expected}
+                        rendered.options(
+                            host,
+                            "identityagent",
+                            auth_sock=auth_sock,
+                            rex_keys=rex_keys,
+                            own_keys=own_keys,
+                        ),
+                        {expected},
                     )
 
     def test_forwarded_agent_is_used(self) -> None:
