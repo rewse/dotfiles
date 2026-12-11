@@ -8,7 +8,7 @@
 
 **Tech Stack:** Rex の Lua 5.1 API、OpenSSH の設定、chezmoi テンプレート、Python の unittest。
 
-**Spec:** `docs/superpowers/specs/2026-12-11-rex-ssh-agent-forward-design.md`
+**Spec:** `docs/superpowers/archive/specs/2026-12-11-rex-ssh-agent-forward-design.md`
 
 ## Global Constraints
 
