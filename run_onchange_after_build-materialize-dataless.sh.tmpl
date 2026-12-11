@@ -1,0 +1,22 @@
+{{- if eq .chezmoi.os "darwin" -}}
+#!/bin/sh
+# The source hash makes chezmoi rebuild the helper when the source changes.
+# source: {{ include ".chezmoitemplates/materialize-dataless.c" | sha256sum }}
+
+set -eu
+
+target="{{ .chezmoi.homeDir }}/.local/bin/materialize-dataless"
+work="$(/usr/bin/mktemp -d /tmp/materialize-dataless.XXXXXX)"
+trap '/bin/rm -rf "${work}"' EXIT
+
+/bin/cat > "${work}/main.c" <<'EOF'
+{{ include ".chezmoitemplates/materialize-dataless.c" -}}
+EOF
+
+/bin/mkdir -p "${target%/*}"
+/usr/bin/cc -O2 -Wall -Werror -o "${work}/materialize-dataless" "${work}/main.c"
+/bin/mv -f "${work}/materialize-dataless" "${target}"
+{{- else -}}
+#!/bin/sh
+# The materialize-dataless helper exists only on macOS.
+{{- end }}

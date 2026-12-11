@@ -1,3 +1,25 @@
+{{- if eq .chezmoi.os "darwin" -}}
+# macOS starts processes unable to download File Provider placeholders, so
+# open() on an OneDrive file that is not cached locally fails with EDEADLK.
+# Re-exec interactive shells with materialization on; every command started
+# from them inherits it. Non-interactive shells are left alone because their
+# original arguments cannot be replayed. The variable stops a re-exec loop
+# when the helper cannot change the policy.
+if [[ -n "${_MATERIALIZE_DATALESS_REEXEC-}" ]]; then
+  unset _MATERIALIZE_DATALESS_REEXEC
+elif [[ -o interactive && -z "${ZSH_EXECUTION_STRING-}" && -z "${ZSH_SCRIPT-}" ]] \
+    && [[ -x "${HOME}/.local/bin/materialize-dataless" ]] \
+    && ! "${HOME}/.local/bin/materialize-dataless" -q; then
+  if [[ -o login ]]; then
+    _MATERIALIZE_DATALESS_REEXEC=1 exec \
+      "${HOME}/.local/bin/materialize-dataless" "${SHELL:-/bin/zsh}" -l
+  else
+    _MATERIALIZE_DATALESS_REEXEC=1 exec \
+      "${HOME}/.local/bin/materialize-dataless" "${SHELL:-/bin/zsh}"
+  fi
+fi
+
+{{ end -}}
 # XDG Base Directory specification
 # Shared by login, interactive, and non-interactive zsh instances.
 export XDG_CACHE_HOME="${HOME}/.cache"
