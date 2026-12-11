@@ -5,6 +5,12 @@
 
 {{ end }}
 {{- if eq .chezmoi.os "darwin" }}
+# A Rex terminal brings another Mac's agent while `rex forward ssh-agent`
+# runs, and ssh uses it then and 1Password otherwise; see rex-forwarded-agent.
+# This precedes Host * because ssh keeps the first value it reads.
+Match exec "$HOME/.local/bin/rex-forwarded-agent"
+  IdentityAgent SSH_AUTH_SOCK
+
 {{- if eq .chezmoi.hostname "7cf34ded5d65" }}
 # git.amazon.com offers no post-quantum hybrid. P-521 and P-384 are the curves
 # the NSA's December 2026 advisory leaves unflagged. This precedes Host *
