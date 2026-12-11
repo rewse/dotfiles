@@ -9,8 +9,9 @@
 # brings another Mac's agent to it, so ssh uses that agent then and 1Password
 # otherwise. Agents outside Rex are left out, because other tools may load
 # keys into the macOS launchd agent. This precedes Host * because ssh keeps
-# the first value it reads.
-Match exec "case $SSH_AUTH_SOCK in */rex/agent/*) ssh-add -l >/dev/null 2>&1 ;; *) exit 1 ;; esac"
+# the first value it reads. The timeout covers a forward whose other end
+# vanished without closing the connection, which leaves the agent silent.
+Match exec "case $SSH_AUTH_SOCK in */rex/agent/*) /usr/bin/timeout 2 ssh-add -l >/dev/null 2>&1 ;; *) exit 1 ;; esac"
   IdentityAgent SSH_AUTH_SOCK
 
 {{- if eq .chezmoi.hostname "7cf34ded5d65" }}

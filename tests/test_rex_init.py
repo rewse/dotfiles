@@ -148,6 +148,26 @@ class RexSshAgentActionsTest(unittest.TestCase):
             ["-S", "home", "forward", "close", "-s", "session:x", "block:a"],
         )
 
+    def test_start_forward_reports_a_command_that_exits_at_once(self) -> None:
+        # rex forward ssh-agent exits at once when the server is unreachable.
+        assert REX is not None
+        with tempfile.TemporaryDirectory() as tmp:
+            script = pathlib.Path(tmp) / "driver.lua"
+            script.write_text(
+                f"dofile({json.dumps(str(BASE_PATH))})\n"
+                'rex_ssh_agent.start_forward({ "/bin/sh", "-c", "echo down >&2; exit 1" })\n'
+            )
+            result = subprocess.run(
+                [REX, "do", str(script)], capture_output=True, text=True, check=False
+            )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("down", result.stderr)
+
+    def test_start_forward_leaves_a_running_command_running(self) -> None:
+        self.assertEqual(
+            self.lua('rex_ssh_agent.start_forward({ "/bin/sleep", "3" })'), "started"
+        )
+
     def test_forwards_to_close_picks_only_1password_forwards(self) -> None:
         listing = {
             "forwards": [

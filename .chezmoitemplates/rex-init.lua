@@ -82,17 +82,28 @@ function rex_ssh_agent.forwards_to_close(listing)
   return ids
 end
 
+-- Starts argv detached, because Rex stops the commands an action started once
+-- it returns and the forward lasts only while its command runs. A command that
+-- exits within a second, as rex forward ssh-agent does when the server is
+-- unreachable, is reported instead of passing for a forward.
+function rex_ssh_agent.start_forward(argv)
+  local handle, err = rex.exec.start(argv, { detach = true })
+  if not handle then
+    error("rex forward ssh-agent did not start: " .. err)
+  end
+  local result = handle:wait(1)
+  if result then
+    error("rex forward ssh-agent exited: " .. result.stderr)
+  end
+  return "started"
+end
+
 rex.action({
   name = "forward_ssh_agent",
   title = "Forward SSH Agent to This Session",
   category = "SSH",
   run = function(ctx)
-    -- Rex stops the commands an action started once it returns, and the
-    -- forward lasts only while its command runs.
-    local _, err = rex.exec.start(rex_ssh_agent.forward_argv(ctx), { detach = true })
-    if err then
-      error("rex forward ssh-agent did not start: " .. err)
-    end
+    rex_ssh_agent.start_forward(rex_ssh_agent.forward_argv(ctx))
   end,
 })
 

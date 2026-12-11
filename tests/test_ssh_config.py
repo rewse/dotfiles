@@ -38,7 +38,10 @@ class RenderedSshConfig:
         nc.write_text('#!/bin/sh\nexit "$NC_STUB_EXIT"\n')
         nc.chmod(0o755)
         ssh_add = nc.parent / "ssh-add"
-        ssh_add.write_text('#!/bin/sh\nexit "$SSH_ADD_STUB_EXIT"\n')
+        ssh_add.write_text(
+            '#!/bin/sh\n[ "$SSH_ADD_STUB_EXIT" = hang ] && exec sleep 30\n'
+            'exit "$SSH_ADD_STUB_EXIT"\n'
+        )
         ssh_add.chmod(0o755)
         self.path = f"{nc.parent}{os.pathsep}{os.environ['PATH']}"
 
@@ -52,13 +55,14 @@ class RenderedSshConfig:
         *,
         reachable: bool = True,
         auth_sock: str = "",
-        ssh_add_exit: int = 1,
+        ssh_add_exit: int | str = 1,
     ) -> set[str]:
         assert SSH is not None
         result = subprocess.run(
             [SSH, "-G", "-F", str(self.config), host],
             capture_output=True,
             check=True,
+            timeout=15,
             env={
                 **os.environ,
                 "NC_STUB_EXIT": "0" if reachable else "1",
@@ -348,6 +352,17 @@ class SshForwardedAgentTest(unittest.TestCase):
                             ),
                             {ONEPASSWORD},
                         )
+
+    def test_rex_terminal_whose_agent_hangs_uses_1password(self) -> None:
+        # A forward whose client vanished without closing its connection can
+        # leave the socket accepting and never answering.
+        rendered = self.macs()[0]
+        self.assertEqual(
+            rendered.options(
+                "github.com", "identityagent", auth_sock=REX_SOCK, ssh_add_exit="hang"
+            ),
+            {ONEPASSWORD},
+        )
 
     def test_other_agents_with_keys_do_not_replace_1password(self) -> None:
         # Tools outside Rex can load keys into the macOS launchd agent.
