@@ -69,6 +69,10 @@ Do not hard-wrap prose: write each paragraph as a single line and let the editor
 
 Put a space before and after every bare URL in chat. Without the spaces, adjacent characters such as parentheses or Japanese punctuation are often parsed as part of the URL, and the link breaks. The space must touch the URL itself, even inside parentheses or brackets: write `( https://example.com )`, not `(https://example.com)`. Do the same in other prose unless the format forbids it; Markdown link syntax such as `[text](url)` needs no spaces.
 
+### Narrow-Rendered Symbols
+
+Do not use circled numbers such as ①②③ or modifier key symbols such as ⌘, ⌥, ⇧, and ⌃ in chat. Number items with `1.` or `(1)`, and write modifier keys as words joined by `+`, as in `Command+Shift+P`. The terminal squeezes these symbols into a single cell, where they are too small to read.
+
 ### Humanizer
 
 Before finalizing prose longer than a few paragraphs (documentation, README, specs), read `~/.agents/skills/humanizer/SKILL.md` and remove the AI writing patterns it lists. This does not apply to code comments, commit messages, chat messages, or structured data.
