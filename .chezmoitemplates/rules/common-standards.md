@@ -99,9 +99,9 @@ For bug fixes, state the enduring failure mode or constraint in the present tens
 
 ### AWS Profiles
 
-Use the default AWS profile for read access. On the host `7cf34ded5d65` it is the Isengard `ReadOnly` role, and the `admin` profile holds the Isengard `Admin` role; on every other host it is the IAM user `tats` with `ReadOnlyAccess` and, for routine DNS record edits, `AmazonRoute53FullAccess`. `tats` is defined in `infra/iam.yaml` in `~/git/ansible-playbooks`.
+Use the default AWS profile for read access. It is the IAM user `tats` with `ReadOnlyAccess` and, for routine DNS record edits, `AmazonRoute53FullAccess`. `tats` is defined in `infra/iam.yaml` in `~/git/ansible-playbooks`.
 
-When a project needs more than read access, do not add further permissions or access keys to `tats`. Define an IAM role named `<project>-deploy` in a CloudFormation template in the project's repository, grant it AWS managed policies at ReadOnly or FullAccess granularity per service, and let only `tats` and, where the project is used from `7cf34ded5d65`, the Isengard `Admin` role assume it. Deploy the template once with admin credentials, then add a profile with the same name as the role to the shared role profiles in `private_dot_aws/private_config.tmpl` in `~/git/chezmoi`, which set `source_profile` to `admin` on `7cf34ded5d65` and to `default` on the other hosts.
+When a project needs more than read access, do not add further permissions or access keys to `tats`. Define an IAM role named `<project>-manage` in a CloudFormation template in the project's repository, grant it AWS managed policies at ReadOnly or FullAccess granularity per service, and let only `tats` assume it. Deploy the template once with admin credentials, then add a profile with the same name as the role to the shared role profiles in `private_dot_aws/private_config.tmpl` in `~/git/chezmoi`, which set `source_profile` to `default`.
 
 ### AWS Skill Discovery
 
@@ -159,7 +159,7 @@ Adopt a fix release before that only when the vendor officially asks users to up
 Make persistent changes to managed configuration in the repository that manages it and apply them from there, not by editing the deployed local file. Read the repository's `AGENTS.md` before editing it.
 
 - `~/git/ansible-playbooks`: Ansible playbooks that manage software installation and some system settings on the Macs, the Ubuntu servers (EC2 and Raspberry Pi), and the UniFi Dream Machine. Change the playbooks, roles, or inventory and run the playbook.
-- `~/git/chezmoi`: the chezmoi source for configuration files, scripts, and agent assets under the home directory. On the host `7cf34ded5d65`, `~/git/dotfiles-internal` also manages them. Change the source in the repository that manages the file and run `chezmoi apply`.
+- `~/git/chezmoi`: the chezmoi source for configuration files, scripts, and agent assets under the home directory. Change the source and run `chezmoi apply`.
 
 ## Temporary File Standards
 
