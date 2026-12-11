@@ -37,12 +37,23 @@ class RenderedSshConfig:
         nc.parent.mkdir()
         nc.write_text('#!/bin/sh\nexit "$NC_STUB_EXIT"\n')
         nc.chmod(0o755)
+        ssh_add = nc.parent / "ssh-add"
+        ssh_add.write_text('#!/bin/sh\nexit "$SSH_ADD_STUB_EXIT"\n')
+        ssh_add.chmod(0o755)
         self.path = f"{nc.parent}{os.pathsep}{os.environ['PATH']}"
 
     def cleanup(self) -> None:
         self.tmp.cleanup()
 
-    def options(self, host: str, name: str, *, reachable: bool = True) -> set[str]:
+    def options(
+        self,
+        host: str,
+        name: str,
+        *,
+        reachable: bool = True,
+        auth_sock: str = "",
+        ssh_add_exit: int = 1,
+    ) -> set[str]:
         assert SSH is not None
         result = subprocess.run(
             [SSH, "-G", "-F", str(self.config), host],
@@ -52,6 +63,8 @@ class RenderedSshConfig:
                 **os.environ,
                 "NC_STUB_EXIT": "0" if reachable else "1",
                 "PATH": self.path,
+                "SSH_ADD_STUB_EXIT": str(ssh_add_exit),
+                "SSH_AUTH_SOCK": auth_sock,
             },
             text=True,
         )
@@ -278,6 +291,85 @@ class SshRsaTest(unittest.TestCase):
                 )
                 self.assertEqual(
                     rendered.options(host, "hostkeyalgorithms"), RSA_HOST_KEYS
+                )
+
+
+REX_SOCK = "/Users/u/Library/Application Support/rex/agent/abc/t-123"
+# ssh -G prints IdentityAgent with ~ expanded.
+ONEPASSWORD = str(
+    pathlib.Path.home() / "Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
+)
+
+
+@unittest.skipUnless(SSH and shutil.which("chezmoi"), "needs ssh and chezmoi")
+class SshForwardedAgentTest(unittest.TestCase):
+    """A Rex terminal's agent holds keys only while `rex forward ssh-agent` runs.
+
+    A stub `ssh-add` that exits with SSH_ADD_STUB_EXIT stands in for asking
+    the agent whether it holds keys.
+    """
+
+    def render(self, chezmoi_data: dict[str, str]) -> RenderedSshConfig:
+        rendered = RenderedSshConfig(chezmoi_data)
+        self.addCleanup(rendered.cleanup)
+        return rendered
+
+    def macs(self) -> list[RenderedSshConfig]:
+        return [
+            self.render({"os": "darwin", "hostname": hostname})
+            for hostname in ("test", "7cf34ded5d65")
+        ]
+
+    def test_rex_terminal_with_keys_uses_its_agent(self) -> None:
+        for rendered in self.macs():
+            for host in MANAGED_SERVERS + OTHER_HOSTS:
+                with self.subTest(host=host):
+                    self.assertEqual(
+                        rendered.options(
+                            host, "identityagent", auth_sock=REX_SOCK, ssh_add_exit=0
+                        ),
+                        {"SSH_AUTH_SOCK"},
+                    )
+
+    def test_rex_terminal_without_keys_uses_1password(self) -> None:
+        # 1 is an agent with no keys; 2 is an agent that does not answer, such
+        # as one whose forward is orphaned.
+        for rendered in self.macs():
+            for exit_code in (1, 2):
+                for host in MANAGED_SERVERS + OTHER_HOSTS:
+                    with self.subTest(exit_code=exit_code, host=host):
+                        self.assertEqual(
+                            rendered.options(
+                                host,
+                                "identityagent",
+                                auth_sock=REX_SOCK,
+                                ssh_add_exit=exit_code,
+                            ),
+                            {ONEPASSWORD},
+                        )
+
+    def test_other_agents_with_keys_do_not_replace_1password(self) -> None:
+        # Tools outside Rex can load keys into the macOS launchd agent.
+        for rendered in self.macs():
+            for sock in ("/private/tmp/com.apple.launchd.x/Listeners", ""):
+                for host in MANAGED_SERVERS + OTHER_HOSTS:
+                    with self.subTest(sock=sock, host=host):
+                        self.assertEqual(
+                            rendered.options(
+                                host, "identityagent", auth_sock=sock, ssh_add_exit=0
+                            ),
+                            {ONEPASSWORD},
+                        )
+
+    def test_linux_hosts_never_use_the_forwarded_agent(self) -> None:
+        rendered = self.render({"os": "linux", "hostname": "fox"})
+        for host in MANAGED_SERVERS + OTHER_HOSTS:
+            with self.subTest(host=host):
+                self.assertNotIn(
+                    "SSH_AUTH_SOCK",
+                    rendered.options(
+                        host, "identityagent", auth_sock=REX_SOCK, ssh_add_exit=0
+                    ),
                 )
 
 
