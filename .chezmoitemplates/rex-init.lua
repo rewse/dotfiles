@@ -127,4 +127,4 @@ rex.action({
   end,
 })
 
-rex.bind("alt+cmd+a", "forward_ssh_agent")
+rex.bind("shift+cmd+a", "forward_ssh_agent")
