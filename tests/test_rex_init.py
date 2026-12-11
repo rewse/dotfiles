@@ -148,25 +148,49 @@ class RexSshAgentActionsTest(unittest.TestCase):
             ["-S", "home", "forward", "close", "-s", "session:x", "block:a"],
         )
 
-    def test_start_forward_reports_a_command_that_exits_at_once(self) -> None:
-        # rex forward ssh-agent exits at once when the server is unreachable.
+    def start_forward(
+        self, command: str, active: str
+    ) -> subprocess.CompletedProcess[str]:
+        """Runs start_forward on command with an is_active that returns active."""
         assert REX is not None
         with tempfile.TemporaryDirectory() as tmp:
             script = pathlib.Path(tmp) / "driver.lua"
             script.write_text(
                 f"dofile({json.dumps(str(BASE_PATH))})\n"
-                'rex_ssh_agent.start_forward({ "/bin/sh", "-c", "echo down >&2; exit 1" })\n'
+                f"print(rex_ssh_agent.start_forward({command}, "
+                f"function() return {active} end))\n"
             )
-            result = subprocess.run(
+            return subprocess.run(
                 [REX, "do", str(script)], capture_output=True, text=True, check=False
             )
+
+    def test_start_forward_reports_a_command_that_exits_at_once(self) -> None:
+        # rex forward ssh-agent exits at once when the server is unreachable.
+        result = self.start_forward(
+            '{ "/bin/sh", "-c", "echo down >&2; exit 1" }', "false"
+        )
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("down", result.stderr)
 
-    def test_start_forward_leaves_a_running_command_running(self) -> None:
-        self.assertEqual(
-            self.lua('rex_ssh_agent.start_forward({ "/bin/sleep", "3" })'), "started"
-        )
+    def test_start_forward_waits_until_the_forward_is_active(self) -> None:
+        result = self.start_forward('{ "/bin/sleep", "3" }', "true")
+        self.assertEqual((result.returncode, result.stdout.strip()), (0, "active"))
+
+    def test_start_forward_reports_a_forward_that_never_becomes_active(self) -> None:
+        result = self.start_forward('{ "/bin/sleep", "10" }', "false")
+        self.assertEqual((result.returncode, result.stdout.strip()), (0, "pending"))
+
+    def test_forward_active_needs_an_active_1password_forward(self) -> None:
+        def active(*forwards: dict[str, str]) -> Any:
+            listing = json.dumps({"forwards": list(forwards)})
+            return self.lua(
+                f"rex_ssh_agent.forward_active(rex.json.decode({json.dumps(listing)}))"
+            )
+
+        self.assertIs(active({"state": "active", "connect": AGENT_SOCK}), True)
+        self.assertIs(active({"state": "orphaned", "connect": AGENT_SOCK}), False)
+        self.assertIs(active({"state": "active", "connect": "/tmp/other.sock"}), False)
+        self.assertIs(active(), False)
 
     def test_notify_argv_passes_the_message_as_an_argument(self) -> None:
         # The message travels in argv, so quotes in it need no AppleScript

@@ -82,20 +82,38 @@ function rex_ssh_agent.forwards_to_close(listing)
   return ids
 end
 
+-- Returns whether a `rex forward ls --json` listing holds an active forward
+-- of the 1Password agent.
+function rex_ssh_agent.forward_active(listing)
+  for _, forward in ipairs(listing.forwards or {}) do
+    if forward.connect == AGENT_SOCK and forward.state == "active" then
+      return true
+    end
+  end
+  return false
+end
+
 -- Starts argv detached, because Rex stops the commands an action started once
--- it returns and the forward lasts only while its command runs. A command that
--- exits within a second, as rex forward ssh-agent does when the server is
--- unreachable, is reported instead of passing for a forward.
-function rex_ssh_agent.start_forward(argv)
+-- it returns and the forward lasts only while its command runs. Then waits up
+-- to 5 seconds for is_active() to report the forward, and returns "active",
+-- or "pending" when it never does. A command that exits meanwhile, as
+-- rex forward ssh-agent does when the server is unreachable, is an error.
+function rex_ssh_agent.start_forward(argv, is_active)
   local handle, err = rex.exec.start(argv, { detach = true })
   if not handle then
     error("rex forward ssh-agent did not start: " .. err, 0)
   end
-  local result = handle:wait(1)
-  if result then
-    error("rex forward ssh-agent exited: " .. result.stderr, 0)
+  for _ = 1, 5 do
+    -- The config has no rex.sleep, so waiting on the command paces the loop.
+    local result = handle:wait(1)
+    if result then
+      error("rex forward ssh-agent exited: " .. result.stderr, 0)
+    end
+    if is_active() then
+      return "active"
+    end
   end
-  return "started"
+  return "pending"
 end
 
 -- Returns the argv that shows message as a macOS notification. Rex offers
@@ -139,7 +157,17 @@ rex.action({
   title = "Forward SSH Agent to This Session",
   category = "SSH",
   run = run_with_notice(function(ctx)
-    rex_ssh_agent.start_forward(rex_ssh_agent.forward_argv(ctx))
+    local state = rex_ssh_agent.start_forward(rex_ssh_agent.forward_argv(ctx), function()
+      local listed = rex.exec(rex_ssh_agent.list_argv(ctx), { timeout = 5 })
+      if not listed or not listed.ok then
+        return false
+      end
+      local listing = rex.json.decode(listed.stdout)
+      return listing ~= nil and rex_ssh_agent.forward_active(listing)
+    end)
+    if state == "pending" then
+      return "Started forwarding the SSH agent to " .. target(ctx) .. ", but it is not active yet"
+    end
     return "Forwarding the SSH agent to " .. target(ctx)
   end),
 })
