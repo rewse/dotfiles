@@ -29,6 +29,10 @@ For requests only to answer, explain, review, diagnose, or plan, inspect the rel
 
 When 1Password authentication fails, treat an unattended approval timeout as the likely cause unless the error identifies a different actionable problem. Continue any remaining work that does not require 1Password approval. Once no independent work remains, retry the blocked 1Password operation and leave the session waiting at the renewed approval request so it can be approved when the user returns; do not end the task solely because the earlier request timed out.
 
+### SSH Errors in Remote Rex Sessions
+
+When ssh, git, or Ansible fails with an SSH authentication or agent error in a Rex session that runs on another Mac, ask the user to forward the local 1Password agent to that session by pressing `Command+Shift+A` or running "Forward SSH Agent to This Session" from the command palette, then retry. Without the forward, the 1Password approval prompt appears on the remote Mac's screen, where the user cannot answer it. Do not start the forward yourself, because it must run from the Mac the user is in front of, and ask the user to stop it with "Stop SSH Agent Forward" once the work is done.
+
 ### Subagent Rate Limits
 
 When a subagent running Claude Fable or GPT Astra fails with a rate limit error, rerun it on Claude Opus or GPT Sol respectively instead of retrying the same model. Both models have tight rate limits in this environment, so retries on them tend to fail again.
