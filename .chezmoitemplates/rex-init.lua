@@ -27,3 +27,93 @@ rex.bind("shift+space", function()
   rex.block.call("com.superlogical.terminal", "write", { data = " " })
   return true
 end)
+
+-- Palette actions that forward this Mac's 1Password SSH agent to the focused
+-- session. Rex for Mac runs actions on this Mac even when the session is on
+-- another host, so the agent forwarded is this Mac's and its approval prompts
+-- appear here. The helpers are global so tests can call them through rex do.
+rex_ssh_agent = {}
+
+local home = os.getenv("HOME")
+-- Rex Server's PATH may not include its own CLI.
+local REX = home
+  .. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex"
+local AGENT_SOCK = home .. "/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
+
+-- Returns the argv of a rex command aimed at the server that owns ctx's
+-- session. ctx.server is absent for a session on this Mac.
+local function rex_argv(ctx, ...)
+  local argv = { REX }
+  if ctx.server then
+    table.insert(argv, "-S")
+    table.insert(argv, ctx.server)
+  end
+  for _, arg in ipairs({ ... }) do
+    table.insert(argv, arg)
+  end
+  return argv
+end
+
+function rex_ssh_agent.forward_argv(ctx)
+  return rex_argv(ctx, "forward", "ssh-agent", "-s", ctx.session_id, "--agent", AGENT_SOCK)
+end
+
+function rex_ssh_agent.list_argv(ctx)
+  return rex_argv(ctx, "forward", "ls", "-s", ctx.session_id, "--json")
+end
+
+function rex_ssh_agent.close_argv(ctx, ids)
+  local argv = rex_argv(ctx, "forward", "close", "-s", ctx.session_id)
+  for _, id in ipairs(ids) do
+    table.insert(argv, id)
+  end
+  return argv
+end
+
+-- Returns the block IDs of the forwards in a `rex forward ls --json` listing
+-- that lead to the 1Password agent.
+function rex_ssh_agent.forwards_to_close(listing)
+  local ids = {}
+  for _, forward in ipairs(listing.forwards or {}) do
+    if forward.connect == AGENT_SOCK then
+      table.insert(ids, forward.block_id)
+    end
+  end
+  return ids
+end
+
+rex.action({
+  name = "forward_ssh_agent",
+  title = "Forward SSH Agent to This Session",
+  category = "SSH",
+  run = function(ctx)
+    -- Rex stops the commands an action started once it returns, and the
+    -- forward lasts only while its command runs.
+    local _, err = rex.exec.start(rex_ssh_agent.forward_argv(ctx), { detach = true })
+    if err then
+      error("rex forward ssh-agent did not start: " .. err)
+    end
+  end,
+})
+
+rex.action({
+  name = "stop_ssh_agent_forward",
+  title = "Stop SSH Agent Forward",
+  category = "SSH",
+  run = function(ctx)
+    local listed, err = rex.exec(rex_ssh_agent.list_argv(ctx), { timeout = 10 })
+    if not listed or not listed.ok then
+      error("rex forward ls failed: " .. (err or listed.stderr))
+    end
+    local ids = rex_ssh_agent.forwards_to_close(rex.json.decode(listed.stdout))
+    if #ids == 0 then
+      return
+    end
+    local closed, close_err = rex.exec(rex_ssh_agent.close_argv(ctx, ids), { timeout = 10 })
+    if not closed or not closed.ok then
+      error("rex forward close failed: " .. (close_err or closed.stderr))
+    end
+  end,
+})
+
+rex.bind("alt+cmd+a", "forward_ssh_agent")

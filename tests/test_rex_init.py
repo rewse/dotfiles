@@ -1,6 +1,8 @@
 """Tests for the modify script that renders Rex's init.lua."""
 
+import json
 import pathlib
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -11,6 +13,10 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 MODIFY = REPO_ROOT / "dot_config/rex/modify_init.lua.tmpl"
 BASE_PATH = REPO_ROOT / ".chezmoitemplates/rex-init.lua"
 SYSTEM_PYTHON = pathlib.Path("/usr/bin/python3")
+REX = shutil.which("rex")
+AGENT_SOCK = str(
+    pathlib.Path.home() / "Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
+)
 
 END = "-- <<< leaf <<<"
 BLOCK = (
@@ -79,6 +85,86 @@ class RexInitTest(unittest.TestCase):
         result = self.run_script(BLOCK, python=str(SYSTEM_PYTHON))
         self.assertEqual((result.returncode, result.stderr), (0, ""))
         self.assertEqual(result.stdout, self.with_block())
+
+
+@unittest.skipUnless(REX, "needs the rex CLI, whose Lua runs the config")
+class RexSshAgentActionsTest(unittest.TestCase):
+    """Checks the SSH agent forward actions with the Lua bundled in Rex.
+
+    Loading the config in `rex do` defines its actions but binds no keys and
+    sets nothing, so the tests have no side effects.
+    """
+
+    def lua(self, expression: str) -> object:
+        """Loads the base config and returns expression's value, as JSON."""
+        assert REX is not None
+        with tempfile.TemporaryDirectory() as tmp:
+            script = pathlib.Path(tmp) / "driver.lua"
+            script.write_text(
+                f"dofile({json.dumps(str(BASE_PATH))})\n"
+                f"print(rex.json.encode({expression}))\n"
+            )
+            result = subprocess.run(
+                [REX, "do", str(script)], capture_output=True, text=True, check=False
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout)
+
+    def test_config_loads_with_both_actions(self) -> None:
+        assert REX is not None
+        result = subprocess.run(
+            [REX, "config", "check", str(BASE_PATH)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("actions: 2", result.stdout)
+        self.assertIn("bindings: 2", result.stdout)
+
+    def test_forward_argv_omits_server_for_a_local_session(self) -> None:
+        argv = self.lua('rex_ssh_agent.forward_argv({ session_id = "session:x" })')
+        self.assertEqual(
+            argv[1:], ["forward", "ssh-agent", "-s", "session:x", "--agent", AGENT_SOCK]
+        )
+        self.assertTrue(str(argv[0]).endswith("/Contents/MacOS/rex"))
+
+    def test_forward_argv_targets_the_owning_server(self) -> None:
+        argv = self.lua(
+            'rex_ssh_agent.forward_argv({ session_id = "session:x", server = "home" })'
+        )
+        self.assertEqual(argv[1:5], ["-S", "home", "forward", "ssh-agent"])
+
+    def test_list_and_close_argv_target_the_session(self) -> None:
+        ctx = '{ session_id = "session:x", server = "home" }'
+        self.assertEqual(
+            self.lua(f"rex_ssh_agent.list_argv({ctx})")[1:],
+            ["-S", "home", "forward", "ls", "-s", "session:x", "--json"],
+        )
+        self.assertEqual(
+            self.lua(f'rex_ssh_agent.close_argv({ctx}, {{ "block:a" }})')[1:],
+            ["-S", "home", "forward", "close", "-s", "session:x", "block:a"],
+        )
+
+    def test_forwards_to_close_picks_only_1password_forwards(self) -> None:
+        listing = {
+            "forwards": [
+                {"block_id": "block:a", "connect": AGENT_SOCK},
+                {"block_id": "block:b", "connect": "/tmp/other.sock"},
+            ]
+        }
+        ids = self.lua(
+            "rex_ssh_agent.forwards_to_close("
+            f"rex.json.decode({json.dumps(json.dumps(listing))}))"
+        )
+        self.assertEqual(ids, ["block:a"])
+
+    def test_forwards_to_close_is_empty_without_forwards(self) -> None:
+        # rex.json.encode writes an empty table as {}.
+        ids = self.lua(
+            'rex_ssh_agent.forwards_to_close(rex.json.decode(\'{"forwards": []}\'))'
+        )
+        self.assertIn(ids, ([], {}))
 
 
 if __name__ == "__main__":
