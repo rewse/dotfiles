@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from typing import Any
 
 from chezmoi_template import execute_template
 
@@ -15,7 +16,8 @@ BASE_PATH = REPO_ROOT / ".chezmoitemplates/rex-init.lua"
 SYSTEM_PYTHON = pathlib.Path("/usr/bin/python3")
 REX = shutil.which("rex")
 AGENT_SOCK = str(
-    pathlib.Path.home() / "Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
+    pathlib.Path.home()
+    / "Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
 )
 
 END = "-- <<< leaf <<<"
@@ -95,7 +97,7 @@ class RexSshAgentActionsTest(unittest.TestCase):
     sets nothing, so the tests have no side effects.
     """
 
-    def lua(self, expression: str) -> object:
+    def lua(self, expression: str) -> Any:
         """Loads the base config and returns expression's value, as JSON."""
         assert REX is not None
         with tempfile.TemporaryDirectory() as tmp:
@@ -162,7 +164,7 @@ class RexSshAgentActionsTest(unittest.TestCase):
     def test_forwards_to_close_is_empty_without_forwards(self) -> None:
         # rex.json.encode writes an empty table as {}.
         ids = self.lua(
-            'rex_ssh_agent.forwards_to_close(rex.json.decode(\'{"forwards": []}\'))'
+            "rex_ssh_agent.forwards_to_close(rex.json.decode('{\"forwards\": []}'))"
         )
         self.assertIn(ids, ([], {}))
 

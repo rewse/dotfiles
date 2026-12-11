@@ -297,7 +297,8 @@ class SshRsaTest(unittest.TestCase):
 REX_SOCK = "/Users/u/Library/Application Support/rex/agent/abc/t-123"
 # ssh -G prints IdentityAgent with ~ expanded.
 ONEPASSWORD = str(
-    pathlib.Path.home() / "Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
+    pathlib.Path.home()
+    / "Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
 )
 
 
