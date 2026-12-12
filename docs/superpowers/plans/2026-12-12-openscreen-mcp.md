@@ -342,4 +342,4 @@ Expected: `OK`（skip はあってよい）
 1. マージのコミットで spec と plan を `docs/superpowers/archive/` に移す。
 2. youth で `chezmoi apply` し、`jq '.mcpServers | keys' ~/.kiro/agents/main.json` に `openscreen` が出ること、`ls ~/.agents/skills | rg openscreen` に7つ出ることを確かめる。
 3. Kiro の新しいセッションで OpenScreen のツール（`listSources` など）が出ることを確かめる。
-4. Claude Code と Codex が入っている仕事 Mac（7cf34ded5d65）で `chezmoi apply` し、`claude mcp get openscreen` と `codex mcp get openscreen` が登録内容を返すことを確かめる。`mcp get` が未登録のときに 0 以外で終わることも、ここで初めて実機で確かめる。
+4. Claude Code と Codex が入っている仕事 Mac（7cf34ded5d65）で `chezmoi apply` し、`jq '.mcpServers.openscreen' ~/.claude.json` と `codex mcp get openscreen` が登録内容を返すことを確かめる。2回目の apply で `mcp add` が呼ばれないことも、ここで初めて実機で確かめる。
