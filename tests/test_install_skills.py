@@ -165,6 +165,10 @@ class InstallSkillsTest(unittest.TestCase):
         for source in sources:
             with self.subTest(source=source):
                 repo, _, commit = source.partition("#")
+                if repo.startswith("rewse/"):
+                    # The owner's repositories install from the default branch.
+                    self.assertEqual(commit, "")
+                    continue
                 self.assertEqual(commit, aged_commit(repo))
 
         lookups = [

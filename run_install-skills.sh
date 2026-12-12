@@ -196,6 +196,9 @@ install_skills oharu121/oharu-commands-skills-gems aws-architecture-diagram
 # Oracle DB Skills
 install_skills oracle/skills db
 
+# GnuCash database access, shared with the statement importer in the same repository
+install_skills rewse/gnucash-import-agent gnucash
+
 # Tavily AI. tavily-search covers extract, map and crawl in its references, and
 # replaces the per-command skills that upstream removed; remove those so hosts
 # that installed them earlier converge. The task skills send the agent to each
