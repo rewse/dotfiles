@@ -82,9 +82,18 @@ class KiroPermissionsTest(unittest.TestCase):
             [
                 ("fs_read", "allow"),
                 ("fs_write", "allow"),
+                ("mcp", "ask"),
                 ("skill", "allow"),
                 ("subagent", "allow"),
             ],
+        )
+
+    def test_openscreen_tools_always_ask(self) -> None:
+        # OpenScreen's tools record the screen, so approve-for-me must not
+        # settle them; ask outranks every allow and evaluate.
+        self.assertIn(
+            {"capability": "mcp", "effect": "ask", "match": ["openscreen/*"]},
+            self.rules,
         )
 
     def test_read_paths_include_cwd(self) -> None:

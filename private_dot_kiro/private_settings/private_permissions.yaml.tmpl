@@ -21,6 +21,12 @@ rules:
       - "/tmp/**"
       - "~/Desktop/**"
       - "~/Downloads/**"
+  # OpenScreen's tools record the screen, so approve-for-me must never settle
+  # them on its own; ask outranks allow and approve-for-me's evaluate.
+  - capability: mcp
+    effect: ask
+    match:
+      - "openscreen/*"
   - capability: skill
     effect: allow
   - capability: subagent
