@@ -2,13 +2,19 @@
   "name": "main",
   "description": "",
   "prompt": null,
-{{- /* ~/git/dotfiles-internal adds the servers for Amazon-internal systems. */}}
+{{- /* OpenScreen's stdio MCP server, on the Macs where ansible-playbooks installs the app. */}}
+{{- $servers := dict }}
+{{- if eq .chezmoi.os "darwin" }}
+{{-   $servers = set $servers "openscreen" (dict "command" "/Applications/OpenScreen.app/Contents/MacOS/Openscreen" "args" (list "mcp")) }}
+{{- end }}
+{{- /* ~/git/dotfiles-internal adds the servers for Amazon-internal systems, which win a name clash. */}}
 {{- $internalServers := joinPath .chezmoi.homeDir "git" "dotfiles-internal" ".chezmoitemplates" "kiro" "agent-mcp-servers.json" }}
 {{- if stat $internalServers }}
-  "mcpServers": {{ includeTemplate $internalServers . | trim | replace "\n" "\n  " }},
-{{- else }}
-  "mcpServers": {},
+{{-   range $name, $server := includeTemplate $internalServers . | fromJson }}
+{{-     $servers = set $servers $name $server }}
+{{-   end }}
 {{- end }}
+  "mcpServers": {{ toPrettyJson "  " $servers | trim | replace "\n" "\n  " }},
   "includeMcpJson": true,
   "tools": ["*"],
   "toolAliases": {},
