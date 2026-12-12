@@ -18,12 +18,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        uses: astral-sh/setup-uv@v10.4.2
         with:
           # The job runs only the tools pinned in these files, so they key the
           # cache; the default globs match no file or only project dependencies.
@@ -32,7 +32,7 @@ jobs:
             .pre-commit-config.yaml
 
       - name: Setup Aikido Safe Chain
-        uses: rewse/actions/setup-safe-chain@3858997138f0b99bd5ef5d1d18d54e254003e0bb  # v2.2.0
+        uses: rewse/actions/setup-safe-chain@v2.2.0
 
       # uvx runs through the Safe Chain shim, so hook environments are
       # installed through Safe Chain too. pre-commit-uv builds them with uv,
