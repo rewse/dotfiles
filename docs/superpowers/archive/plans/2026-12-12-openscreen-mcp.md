@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- OpenScreen の command は `/Applications/OpenScreen.app/Contents/MacOS/Openscreen`、args は `["mcp"]`。サーバー名は `openscreen`。
+- OpenScreen の command は `/Applications/Openscreen.app/Contents/MacOS/Openscreen`、args は `["mcp"]`。サーバー名は `openscreen`。
 - OpenScreen は `.chezmoi.os` が `darwin` のときだけ登録する。
 - Kiro の `mcpServers` で社内用のサーバーと名前が重なったら、社内用を優先する。
 - Claude Code は `claude mcp add --scope user <name> -- <command> <args...>`、Codex は `codex mcp add <name> -- <command> <args...>` で登録する。登録済みかを先に調べ（Claude Code は `~/.claude.json` の `.mcpServers` を jq で、Codex は `codex mcp get <name>` が 0 で終わるかで）、登録済みなら何もしない。`claude mcp get` はサーバーを起動するので使わない（最終レビューでの修正）。
@@ -137,7 +137,7 @@ git commit -m "docs: state when run scripts take before or after"
 
 ```python
 OPENSCREEN = {
-    "command": "/Applications/OpenScreen.app/Contents/MacOS/Openscreen",
+    "command": "/Applications/Openscreen.app/Contents/MacOS/Openscreen",
     "args": ["mcp"],
 }
 
@@ -208,7 +208,7 @@ git commit -m "feat: register the OpenScreen MCP server in the Kiro main agent"
 `tests/test_register_mcp.py` は、`execute_template` で `{"os": ..., "homeDir": ...}` を渡してスクリプトを描画し、一時ディレクトリに書いて `/bin/bash` で実行する。PATH には偽の `claude` と `codex` だけを置く（`tests/test_install_skills.py` の `FAKE_LOGGER` と同じく、呼び出しを `\x1f` 区切りで `$FAKE_CALLS` に追記する）。偽の CLI は、`mcp get <name>` に対して `$FAKE_REGISTERED`（カンマ区切り）に名前があれば 0、なければ 1 を返す。`mcp add` は、`$FAKE_FAIL` に CLI 名があれば 1、なければ 0 を返す。
 
 ```python
-OPENSCREEN = "/Applications/OpenScreen.app/Contents/MacOS/Openscreen"
+OPENSCREEN = "/Applications/Openscreen.app/Contents/MacOS/Openscreen"
 
 def test_darwin_registers_openscreen_with_both_clis(self) -> None:
     result, calls = self.run_script("darwin")
@@ -256,7 +256,7 @@ Expected: `run_register-mcp.sh.tmpl` がないので、すべて ERROR（FileNot
 
 - [ ] **Step 3: `run_register-mcp.sh.tmpl` を書く**
 
-`#!/bin/bash` と `set -euo pipefail`。冒頭のコメントに、「Claude Code と Codex は設定ファイルを自分で書き換えるので、ファイルを持たずに各 CLI の `mcp add` で登録する。登録済みのサーバーはそのままにする。ほかのターゲットに依存しないので `run_` にしている」ことを英語で書く。`register_mcp` は `claude` と `codex` のそれぞれについて、`command -v` で CLI があり、`<cli> mcp get <name>` が失敗したときだけ add を実行する。get と add は `< /dev/null` で実行する。add が失敗したら `Warning: ...` を stderr に出して `failed=1` にし、最後に `exit "$failed"`。サーバーの呼び出しは `{{ if eq .chezmoi.os "darwin" }}` の中に、`register_mcp openscreen /Applications/OpenScreen.app/Contents/MacOS/Openscreen mcp` を1行書く。
+`#!/bin/bash` と `set -euo pipefail`。冒頭のコメントに、「Claude Code と Codex は設定ファイルを自分で書き換えるので、ファイルを持たずに各 CLI の `mcp add` で登録する。登録済みのサーバーはそのままにする。ほかのターゲットに依存しないので `run_` にしている」ことを英語で書く。`register_mcp` は `claude` と `codex` のそれぞれについて、`command -v` で CLI があり、`<cli> mcp get <name>` が失敗したときだけ add を実行する。get と add は `< /dev/null` で実行する。add が失敗したら `Warning: ...` を stderr に出して `failed=1` にし、最後に `exit "$failed"`。サーバーの呼び出しは `{{ if eq .chezmoi.os "darwin" }}` の中に、`register_mcp openscreen /Applications/Openscreen.app/Contents/MacOS/Openscreen mcp` を1行書く。
 
 - [ ] **Step 4: テストが通ることを確かめる**
 

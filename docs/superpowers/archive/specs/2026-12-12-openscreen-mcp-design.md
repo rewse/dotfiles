@@ -18,7 +18,7 @@ OpenScreen（ https://github.com/getopenscreen/openscreen 、MIT）は、画面�
 - OpenScreen アプリ内蔵の HTTP MCP サーバー（トークン方式）は使わない。
 - OpenScreen の Claude Code プラグイン、Codex プラグインは入れない。プラグインにも skill が入っているので、`npx skills` で入れたものと重複する。
 - mcporter には足さない。skill はツールがエージェントのツール一覧に直接並んでいる前提で書かれているので、mcporter 経由では skill の手順どおりに動かない。
-- Kiro の permissions に OpenScreen ツールの allow ルールを足さない。画面を録画できるツールなので、呼ぶたびに確認する。
+- Kiro の permissions に OpenScreen ツールの allow ルールを足さない。画面を録画できるツールなので、呼ぶたびに確認する。approve-for-me はルールのない操作を自分で判断して通してしまうので、`capability: mcp`、`match: ["openscreen/*"]`、`effect: ask` のルールを足す（PR レビューでの修正）。
 - Linux（fox、hotel、alfa など）には入れない。OpenScreen は macOS にしか入っていない。
 
 ## アンチゴール
@@ -29,7 +29,7 @@ OpenScreen（ https://github.com/getopenscreen/openscreen 、MIT）は、画面�
 
 ## 制約
 
-- OpenScreen の実行ファイルは `/Applications/OpenScreen.app/Contents/MacOS/Openscreen`。stdio サーバーとして動かすには、引数 `mcp` を渡す（OpenScreen 2.1.0 以降）。
+- OpenScreen の実行ファイルは `/Applications/Openscreen.app/Contents/MacOS/Openscreen`。stdio サーバーとして動かすには、引数 `mcp` を渡す（OpenScreen 2.1.0 以降）。
 - `private_dot_kiro/private_agents/private_main.json.tmpl` の `mcpServers` は、`~/git/dotfiles-internal/.chezmoitemplates/kiro/agent-mcp-servers.json` があればその中身を、なければ `{}` を出している。OpenScreen のサーバーは、社内用のサーバーと1つの dict にまとめて出す。
 - `AGENTS.md` の規則により、`~/.claude/settings.json` と `~/.codex/config.toml` は丸ごと管理しない。Claude Code のユーザースコープの MCP サーバーは `~/.claude.json` に、Codex の MCP サーバーは `~/.codex/config.toml` に入る。
 - `run_install-skills.sh` は、4日以上前のコミットに固定して skill を入れる。
@@ -53,7 +53,7 @@ OpenScreen（ https://github.com/getopenscreen/openscreen 、MIT）は、画面�
 
 ```json
 "openscreen": {
-  "command": "/Applications/OpenScreen.app/Contents/MacOS/Openscreen",
+  "command": "/Applications/Openscreen.app/Contents/MacOS/Openscreen",
   "args": ["mcp"]
 }
 ```
