@@ -211,6 +211,14 @@ class InstallSkillsTest(unittest.TestCase):
             [call for call in calls if call[0] == "gh" and "rewse/" in call[2]]
         )
 
+    def test_installs_every_openscreen_skill(self) -> None:
+        result, calls = self.run_script()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        source = f"getopenscreen/openscreen#{aged_commit('getopenscreen/openscreen')}"
+        self.assertIn(
+            source, [call[2] for call in self.skill_adds(calls) if call[4] == "*"]
+        )
+
     def test_keeps_installed_skills_when_no_aged_commit_resolves(self) -> None:
         for behaviour in ("bad-sha", "empty", "fail", "fresh-only"):
             with self.subTest(behaviour=behaviour):

@@ -170,6 +170,9 @@ install_skills DeepanshuMishraa/leaf leaf leaf-config leaf-sim
 # Firecrawl anydoc
 install_skills firecrawl/anydoc convert-documents-to-markdown
 
+# OpenScreen (the skills reference each other)
+install_skills getopenscreen/openscreen '*'
+
 # HumanLayer Show Me
 install_skills humanlayer/skills show-me
 
