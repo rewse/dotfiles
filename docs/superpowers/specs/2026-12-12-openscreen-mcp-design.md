@@ -39,7 +39,7 @@ OpenScreen（ https://github.com/getopenscreen/openscreen 、MIT）は、画面�
 ### Claude Code と Codex への登録
 
 - **A（不採用）**: `modify_` スクリプトで `~/.claude.json` と `~/.codex/config.toml` を直接書き換える。`~/.claude.json` は Claude Code が動いている間ずっと書き換える状態ファイルで、会社のツールも書き換えるため、競合と破損の危険がある。
-- **B（採用）**: 各 CLI の `mcp add` で登録する。公式に案内されている方法で、ファイルの形式に依存しない。登録済みかどうかは `mcp get` で調べる。
+- **B（採用）**: 各 CLI の `mcp add` で登録する。公式に案内されている方法で、ファイルの形式に依存しない。登録済みかどうかは、Codex では `codex mcp get` で調べる。Claude Code の `claude mcp get` はサーバーを起動して接続を確かめるので、apply のたびに OpenScreen が立ち上がってしまう。そのため Claude Code では、`~/.claude.json` の `.mcpServers` を jq で読んで調べる（読むだけで、ファイルは持たない）。
 
 ### スクリプトを実行するタイミング
 
@@ -65,8 +65,8 @@ OpenScreen（ https://github.com/getopenscreen/openscreen 、MIT）は、画面�
 新しく `run_register-mcp.sh.tmpl` を作る。中身はこうする。
 
 - 登録するサーバーの一覧をスクリプトの中に持つ。1行に、名前、command、args を書く。OpenScreen のエントリは macOS のときだけ出力する。
-- `claude` があれば、各サーバーについて `claude mcp get <name>` で登録済みか調べ、なければ `claude mcp add --scope user <name> -- <command> <args...>` を実行する。
-- `codex` があれば、同じことを `codex mcp get <name>` と `codex mcp add <name> -- <command> <args...>` でやる。
+- `claude` があれば、各サーバーについて `~/.claude.json` の `.mcpServers` にその名前があるかを jq で調べ、なければ `claude mcp add --scope user <name> -- <command> <args...>` を実行する。
+- `codex` があれば、`codex mcp get <name>` で調べ、なければ `codex mcp add <name> -- <command> <args...>` を実行する。
 - CLI がないときは何もしない。`mcp add` が失敗したら、警告を出して次のサーバーに進み、最後に失敗があれば非ゼロで終わる。
 - 登録済みのサーバーの設定が一覧と違っていても、書き換えない。直すときは手で削除して、apply し直す。
 

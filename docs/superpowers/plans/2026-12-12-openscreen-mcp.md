@@ -15,7 +15,7 @@
 - OpenScreen の command は `/Applications/OpenScreen.app/Contents/MacOS/Openscreen`、args は `["mcp"]`。サーバー名は `openscreen`。
 - OpenScreen は `.chezmoi.os` が `darwin` のときだけ登録する。
 - Kiro の `mcpServers` で社内用のサーバーと名前が重なったら、社内用を優先する。
-- Claude Code は `claude mcp add --scope user <name> -- <command> <args...>`、Codex は `codex mcp add <name> -- <command> <args...>` で登録する。登録済みか（`<cli> mcp get <name>` が 0 で終わるか）を先に調べ、登録済みなら何もしない。
+- Claude Code は `claude mcp add --scope user <name> -- <command> <args...>`、Codex は `codex mcp add <name> -- <command> <args...>` で登録する。登録済みかを先に調べ（Claude Code は `~/.claude.json` の `.mcpServers` を jq で、Codex は `codex mcp get <name>` が 0 で終わるかで）、登録済みなら何もしない。`claude mcp get` はサーバーを起動するので使わない（最終レビューでの修正）。
 - CLI が PATH にないときは、その CLI について何もしない。
 - `mcp add` の失敗は警告を出して次に進み、1件でも失敗があればスクリプトは 1 で終わる。
 - skill は `install_skills getopenscreen/openscreen '*'`。
