@@ -31,7 +31,7 @@ Write the title and body in English. When the user names a language, write both 
 | Pull request that fixes a bug | Fix PR |
 | Any other pull request (feat, refactor, docs, dependencies) | Other PR |
 
-When an issue fits two kinds, choose the one that matches its main purpose and use its sections. When the other kind's facts fit none of them, add that kind's sections after the last one, in that kind's order: a bug that also needs someone to run a step ends with Steps and Done when. Title a pull request as a Conventional Commits subject.
+When an issue fits two kinds, choose the one that matches its main purpose and use its sections. When the other kind's facts fit none of them, add that kind's sections after the last one, in that kind's order and before References: a bug that also needs someone to run a step ends with Steps and Done when, followed by References when it has any. Title a pull request as a Conventional Commits subject.
 
 ## Section levels
 
@@ -57,6 +57,7 @@ Use these exact headings, in this order.
 | Workaround | Optional | When a way to get by until the fix exists |
 | Environment | Optional | When it happens only on certain hosts, OS, or versions |
 | Steps to reproduce | Optional | When actions reproduce it |
+| References | Optional | When the body relies on sources such as specs, documentation, or upstream issues and pull requests: one link per source |
 
 ### Request
 
@@ -68,6 +69,7 @@ Use these exact headings, in this order.
 | Steps | Recommended | Commands in the order they run, ready to copy |
 | Done when | Recommended | How to confirm it is complete |
 | Rollback | Optional | When there is a way to undo it if it goes wrong |
+| References | Optional | As in Bug |
 
 ### Feature request
 
@@ -79,6 +81,7 @@ Use these exact headings, in this order.
 | Out of scope | Optional | When the scope could be misread; placed before the solution |
 | Proposal | Optional | When there is an idea of how to build it |
 | Alternatives | Optional | When other approaches were considered and set aside |
+| References | Optional | As in Bug |
 
 ### Fix PR
 
@@ -94,6 +97,7 @@ Use these exact headings, in this order.
 | Tests | Required | New or changed tests, local validation, and live checks with their results |
 | Not verified | Optional | What the tests could not check, and what happens if it is wrong |
 | After merge | Required | Steps in the order they run, each a command to copy; `Nothing` when the merge completes it |
+| References | Optional | As in Bug |
 
 ### Other PR
 
@@ -106,11 +110,13 @@ Use these exact headings, in this order.
 | Tests | Required | As in Fix PR |
 | Not verified | Optional | As in Fix PR |
 | After merge | Required | As in Fix PR |
+| References | Optional | As in Bug |
 
 Limitations follows Changes and Not verified follows Tests, because each is judged while reading the section before it: a limitation is a known weakness the reader accepts or rejects, and an unverified item is something the reader may check.
 
 ## Writing rules
 
 - Give enough context that the body still makes sense when its links no longer open.
+- Put the links to sources in References, one `- [Title](URL)` line each, with the page's own title as Title. On platforms without Markdown, use their link markup, such as `* [Title|URL]` in Jira. In the other sections, name a source in words where it supports a claim, such as "RFC 8259, section 6".
 - Fold logs, command output, and diffs longer than 10 lines, with the fold's label naming what is inside. Use `<details><summary>…</summary>` on GitHub and GitLab, and the platform's own collapsible markup elsewhere, such as `{expand:…}` in Jira. Where the platform has none, attach the full output and quote only the decisive lines in the body. Keep the short description and the decisive lines outside the fold.
 - Never fold the commands in Steps or After merge, whatever their length.
