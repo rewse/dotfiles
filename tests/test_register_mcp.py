@@ -45,14 +45,19 @@ class RegisterMcpTest(unittest.TestCase):
         registered: str = "",
         fail: str = "",
         clis: tuple[str, ...] = ("claude", "codex"),
+        claude_config: str | None = None,
     ) -> tuple[subprocess.CompletedProcess[str], list[list[str]]]:
+        home = self.tmp / "home"
+        home.mkdir(exist_ok=True)
+        if claude_config is not None:
+            (home / ".claude.json").write_text(claude_config)
         for cli in clis:
             path = self.bin / cli
             path.write_text(FAKE_CLI)
             path.chmod(0o755)
         rendered = execute_template(
             REGISTER_MCP.read_text(),
-            {"os": os_name, "homeDir": str(self.tmp / "home")},
+            {"os": os_name, "homeDir": str(home)},
         )
         self.assertEqual(rendered.returncode, 0, rendered.stderr)
         script = self.tmp / "register-mcp.sh"
@@ -90,11 +95,28 @@ class RegisterMcpTest(unittest.TestCase):
         )
 
     def test_skips_registered_servers(self) -> None:
-        result, calls = self.run_script("darwin", registered="openscreen")
+        result, calls = self.run_script(
+            "darwin",
+            registered="openscreen",
+            claude_config='{"mcpServers": {"openscreen": {"command": "x"}}}',
+        )
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn(["claude", "mcp", "get", "openscreen"], calls)
         self.assertIn(["codex", "mcp", "get", "openscreen"], calls)
         self.assertEqual(self.adds(calls), [])
+
+    def test_claude_check_does_not_start_the_server(self) -> None:
+        # `claude mcp get` health-checks the server, which would launch
+        # OpenScreen on every apply; the check reads ~/.claude.json instead.
+        result, calls = self.run_script(
+            "darwin", registered="openscreen", claude_config='{"projects": {}}'
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn(["claude", "mcp", "get", "openscreen"], calls)
+        self.assertIn(
+            ["claude", "mcp", "add", "--scope", "user", "openscreen", "--"]
+            + [OPENSCREEN, "mcp"],
+            calls,
+        )
 
     def test_skips_missing_clis(self) -> None:
         result, calls = self.run_script("darwin", clis=())

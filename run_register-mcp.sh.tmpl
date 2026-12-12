@@ -9,13 +9,21 @@
 set -euo pipefail
 
 failed=0
+claude_config="{{ .chezmoi.homeDir }}/.claude.json"
+
+# Reports whether Claude Code has a user-scope server of this name. It reads
+# the config instead of running `claude mcp get`, which starts the server to
+# health-check it and would launch the app on every apply.
+claude_has_mcp() {
+  [[ -f "$claude_config" ]] &&
+    jq -e --arg name "$1" '.mcpServers[$name] != null' "$claude_config" > /dev/null 2>&1
+}
 
 # Registers one stdio server with every installed CLI that lacks it.
 register_mcp() {
   local name="$1"
   shift
-  if command -v claude > /dev/null &&
-    ! claude mcp get "$name" > /dev/null 2>&1 < /dev/null; then
+  if command -v claude > /dev/null && ! claude_has_mcp "$name"; then
     if ! claude mcp add --scope user "$name" -- "$@" > /dev/null < /dev/null; then
       echo "Warning: could not register MCP server $name with Claude Code" >&2
       failed=1
