@@ -10,7 +10,7 @@ from chezmoi_template import execute_template
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 SOURCE = REPO_ROOT / ".chezmoitemplates" / "materialize-dataless.c"
-BUILD = REPO_ROOT / "run_onchange_after_build-materialize-dataless.sh.tmpl"
+BUILD = REPO_ROOT / "run_onchange_build-materialize-dataless.sh.tmpl"
 ZSHENV = REPO_ROOT / "dot_zshenv.tmpl"
 
 # Prints the process-scope IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES policy.

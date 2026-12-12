@@ -3,6 +3,7 @@
 # Source hashes make chezmoi rerun this script when the job definition changes.
 # cleanup: {{ include "dot_local/bin/executable_cleanup-local-cache-fallbacks.tmpl" | sha256sum }}
 # plist: {{ include "private_Library/LaunchAgents/local.cleanup-local-cache-fallbacks.plist.tmpl" | sha256sum }}
+# Runs after chezmoi writes the plist, so launchctl loads the new definition.
 
 set -eu
 
