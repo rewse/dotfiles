@@ -63,7 +63,7 @@ class KiroAgentTest(unittest.TestCase):
 
 
 OPENSCREEN = {
-    "command": "/Applications/OpenScreen.app/Contents/MacOS/Openscreen",
+    "command": "/Applications/Openscreen.app/Contents/MacOS/Openscreen",
     "args": ["mcp"],
 }
 

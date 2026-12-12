@@ -10,7 +10,7 @@ from chezmoi_template import execute_template
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 REGISTER_MCP = REPO_ROOT / "run_register-mcp.sh.tmpl"
-OPENSCREEN = "/Applications/OpenScreen.app/Contents/MacOS/Openscreen"
+OPENSCREEN = "/Applications/Openscreen.app/Contents/MacOS/Openscreen"
 
 # Logs each call as one line of unit-separated fields, the command name first.
 # `mcp get` succeeds for names in $FAKE_REGISTERED (comma-separated); `mcp add`
