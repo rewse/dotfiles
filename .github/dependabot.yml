@@ -13,6 +13,11 @@ updates:
     groups:
       github-actions:
         patterns: ["*"]
+        exclude-patterns: ["pullfrog/pullfrog"]
+      # Pullfrog's review always leaves its own updates to a human, so they
+      # get their own pull request instead of holding the other actions.
+      pullfrog:
+        patterns: ["pullfrog/pullfrog"]
 
   - package-ecosystem: pre-commit
     directory: /
