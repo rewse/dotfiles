@@ -1,0 +1,40 @@
+#!/bin/bash
+# Register MCP servers with Claude Code and Codex. Both CLIs, and corporate
+# tools, rewrite their own config files (~/.claude.json, ~/.codex/config.toml),
+# so this registers through each CLI's `mcp add` instead of owning the files.
+# A server that is already registered is left as it is, even when its settings
+# differ; remove it by hand and apply again to change it. It depends on no
+# other target, so it runs as a plain run_ script.
+
+set -euo pipefail
+
+failed=0
+
+# Registers one stdio server with every installed CLI that lacks it.
+register_mcp() {
+  local name="$1"
+  shift
+  if command -v claude > /dev/null &&
+    ! claude mcp get "$name" > /dev/null 2>&1 < /dev/null; then
+    if ! claude mcp add --scope user "$name" -- "$@" > /dev/null < /dev/null; then
+      echo "Warning: could not register MCP server $name with Claude Code" >&2
+      failed=1
+    fi
+  fi
+  if command -v codex > /dev/null &&
+    ! codex mcp get "$name" > /dev/null 2>&1 < /dev/null; then
+    if ! codex mcp add "$name" -- "$@" > /dev/null < /dev/null; then
+      echo "Warning: could not register MCP server $name with Codex" >&2
+      failed=1
+    fi
+  fi
+}
+
+{{- if eq .chezmoi.os "darwin" }}
+
+# OpenScreen's stdio server, on the Macs where ansible-playbooks installs the
+# app.
+register_mcp openscreen /Applications/OpenScreen.app/Contents/MacOS/Openscreen mcp
+{{- end }}
+
+exit "$failed"
