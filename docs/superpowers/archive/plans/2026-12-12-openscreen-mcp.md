@@ -8,7 +8,7 @@
 
 **Tech Stack:** chezmoi テンプレート（Go text/template + sprig）、bash、Python unittest（`tests/chezmoi_template.py` の `execute_template`）
 
-**Spec:** `docs/superpowers/specs/2026-12-12-openscreen-mcp-design.md`
+**Spec:** `docs/superpowers/archive/specs/2026-12-12-openscreen-mcp-design.md`
 
 ## Global Constraints
 
