@@ -37,7 +37,7 @@ jobs:
           enable-cache: false
 
       - name: Setup Aikido Safe Chain
-        uses: rewse/actions/setup-safe-chain@ae0972e408b1c7ec19af1cad1cff9894dce1f8d6  # v2.1.1
+        uses: rewse/actions/setup-safe-chain@3858997138f0b99bd5ef5d1d18d54e254003e0bb  # v2.2.0
 
       # The pinned path installs only the CLI release this commit names. The
       # root action resolves the newest compatible npm release at run time,
