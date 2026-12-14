@@ -39,11 +39,10 @@ jobs:
       - name: Setup Aikido Safe Chain
         uses: rewse/actions/setup-safe-chain@v2.2.0
 
-      # The pinned path installs only the CLI release this commit names. The
-      # root action resolves the newest compatible npm release at run time,
-      # outside the Dependabot cooldown.
+      # rewse/actions/pullfrog pins the Pullfrog release, which rewse/actions
+      # reviews and distributes through its auto-tagged releases.
       - name: Run agent
-        uses: pullfrog/pullfrog/pinned@v0.1.168
+        uses: rewse/actions/pullfrog@v2.3.2
         with:
           prompt: ${{ inputs.prompt }}
         env:
