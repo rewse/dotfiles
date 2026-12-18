@@ -1,0 +1,173 @@
+#!/bin/bash
+# dispatch: Start a headless Claude Code, Codex, or Kiro CLI subagent in a new
+# background Rex tab.
+#
+# Usage: dispatch --agent claude|codex|kiro --name NAME --model MODEL
+#                 --prompt-file FILE [--cwd DIR] [--effort LEVEL]
+#                 [--resume SESSION_ID]
+#
+# Prints one line of JSON with the tab's block_id and window_id and the paths
+# of the run directory, the result file, and the session file. Once
+# `rex wait BLOCK_ID` reports the exit, result.md holds the subagent's final
+# message and session_id holds the ID that --resume takes.
+#
+# Each agent runs non-interactively with its automatic approval reviewer,
+# because nobody can answer a permission prompt in a headless session:
+# Claude Code with the auto permission mode, Codex with --approve-for-me, and
+# Kiro with the approve-for-me policy in the user's permissions.yaml. Claude
+# Code and Codex also have their subagent tools disabled. REX_BLOCK is unset
+# in the subagent so that the Rex SessionStart hooks do not ask it to rename
+# tabs and the Rex subagent rule does not apply to it.
+
+set -euo pipefail
+
+self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
+
+die() {
+  echo "dispatch: $*" >&2
+  exit 1
+}
+
+# Runs inside the new tab. Streams the session to run.jsonl, shows its
+# messages and tool calls in the tab, writes result.md and session_id, and
+# exits with the agent's status so that `rex wait` reports it.
+run() {
+  local agent=$1 run_dir=$2 status
+  shift 2
+  unset REX_BLOCK
+  set +e
+  case "$agent" in
+    claude)
+      claude "$@" <"$run_dir/prompt.md" 2>"$run_dir/stderr.log" |
+        tee "$run_dir/run.jsonl" |
+        jq -rj --unbuffered '
+          select(.type == "assistant") | .message.content[]?
+          | if .type == "text" then .text + "\n"
+            elif .type == "tool_use" then "-> \(.name)\n"
+            else empty end'
+      status=${PIPESTATUS[0]}
+      jq -r 'select(.type == "result") | .result' \
+        "$run_dir/run.jsonl" >"$run_dir/result.md"
+      ;;
+    codex)
+      codex "$@" <"$run_dir/prompt.md" 2>"$run_dir/stderr.log" |
+        tee "$run_dir/run.jsonl" |
+        jq -rj --unbuffered '
+          select(.type == "item.completed") | .item
+          | if .type == "agent_message" then .text + "\n"
+            elif .type == "command_execution" then "-> \(.command)\n"
+            elif .type == "error" then "!! \(.message)\n"
+            else "-> \(.type)\n" end'
+      status=${PIPESTATUS[0]}
+      [[ -f "$run_dir/session_id" ]] ||
+        jq -r 'select(.type == "thread.started") | .thread_id' \
+          "$run_dir/run.jsonl" >"$run_dir/session_id"
+      ;;
+    kiro)
+      kiro-cli "$@" <"$run_dir/prompt.md" 2>"$run_dir/stderr.log" |
+        tee "$run_dir/run.jsonl" |
+        jq -rj --unbuffered '
+          select(.type == "sessionUpdate") | .data.update
+          | if .sessionUpdate == "agent_message_chunk" then .content.text // empty
+            elif .sessionUpdate == "tool_call" then "\n-> \(.title)\n"
+            else empty end'
+      status=${PIPESTATUS[0]}
+      jq -r 'select(.type == "runFinished") | .data.finalText' \
+        "$run_dir/run.jsonl" >"$run_dir/result.md"
+      [[ -f "$run_dir/session_id" ]] ||
+        jq -r '.data.sessionId? // empty' "$run_dir/run.jsonl" |
+        head -n 1 >"$run_dir/session_id"
+      ;;
+  esac
+  echo
+  echo "[exit $status]"
+  exit "$status"
+}
+
+if [[ "${1:-}" == __run ]]; then
+  shift
+  run "$@"
+fi
+
+usage() {
+  sed -n '5,7p' "$self" | sed 's/^# //' >&2
+  exit 2
+}
+
+agent="" name="" model="" prompt_file="" cwd="$PWD" effort="" resume=""
+while (($#)); do
+  case "$1" in
+    --agent) agent="${2:?}"; shift 2 ;;
+    --cwd) cwd="${2:?}"; shift 2 ;;
+    --effort) effort="${2:?}"; shift 2 ;;
+    --model) model="${2:?}"; shift 2 ;;
+    --name) name="${2:?}"; shift 2 ;;
+    --prompt-file) prompt_file="${2:?}"; shift 2 ;;
+    --resume) resume="${2:?}"; shift 2 ;;
+    *) usage ;;
+  esac
+done
+[[ -n "$agent" && -n "$name" && -n "$model" && -n "$prompt_file" ]] || usage
+[[ -r "$prompt_file" ]] || die "cannot read $prompt_file"
+[[ -d "$cwd" ]] || die "no such directory: $cwd"
+for tool in rex jq; do
+  command -v "$tool" >/dev/null || die "$tool not found"
+done
+
+case "$agent" in
+  claude)
+    command -v claude >/dev/null || die "claude not found"
+    args=(-p --model "$model" --permission-mode auto --disallowedTools Agent
+      --output-format stream-json --verbose)
+    [[ -n "$effort" ]] && args+=(--effort "$effort")
+    if [[ -n "$resume" ]]; then
+      session_id=$resume
+      args+=(--resume "$session_id")
+    else
+      session_id=$(uuidgen | tr '[:upper:]' '[:lower:]')
+      args+=(--session-id "$session_id")
+    fi
+    ;;
+  codex)
+    command -v codex >/dev/null || die "codex not found"
+    # `codex exec resume` takes neither --approve-for-me nor --no-subagents;
+    # the resumed thread keeps the choices it started with.
+    if [[ -n "$resume" ]]; then
+      session_id=$resume
+      args=(exec resume "$session_id" -m "$model" --json
+        -o RESULT_FILE -)
+    else
+      session_id=""
+      args=(exec --approve-for-me --no-subagents -m "$model" --json
+        -o RESULT_FILE -)
+    fi
+    [[ -n "$effort" ]] && args+=(-c "model_reasoning_effort=$effort")
+    ;;
+  kiro)
+    command -v kiro-cli >/dev/null || die "kiro-cli not found"
+    args=(chat --no-interactive --model "$model" --output-format stream-json)
+    [[ -n "$effort" ]] && args+=(--effort "$effort")
+    session_id=$resume
+    [[ -n "$resume" ]] && args+=(--resume-id "$session_id")
+    ;;
+  *) die "unknown agent: $agent (use claude, codex, or kiro)" ;;
+esac
+
+cwd=$(cd "$cwd" && pwd)
+run_dir=$(mktemp -d /tmp/rex-subagent.XXXXXX)
+command cp "$prompt_file" "$run_dir/prompt.md"
+[[ -n "$session_id" ]] && printf '%s\n' "$session_id" >"$run_dir/session_id"
+for i in "${!args[@]}"; do
+  [[ "${args[$i]}" == RESULT_FILE ]] && args[i]="$run_dir/result.md"
+done
+
+created=$(rex window new "$name" -c "$cwd" --focus=false --keep-open --json \
+  -- bash "$self" __run "$agent" "$run_dir" "${args[@]}")
+
+jq -c --arg run_dir "$run_dir" '{
+  block_id: .block_ids[0],
+  window_id: .window_id,
+  run_dir: $run_dir,
+  result: ($run_dir + "/result.md"),
+  session_file: ($run_dir + "/session_id")
+}' <<<"$created"
