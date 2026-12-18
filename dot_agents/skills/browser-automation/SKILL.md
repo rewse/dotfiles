@@ -25,7 +25,7 @@ Fall back to Chrome when any of these holds:
 
 - `cra` is not installed, or the host is not macOS.
 - `cra` exits with code 3 (Cra is unreachable) after the user was asked to open Cra and enable Settings ▸ AI ▸ Agents ▸ Allow local agents to control Cra.
-- The site needs a login or an extension that only the user's Chrome profile has, such as Amazon-internal sites.
+- The site needs a login or an extension that only the user's Chrome profile has.
 - The site does not work in Cra.
 
 ## agent-browser
