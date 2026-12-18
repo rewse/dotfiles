@@ -1,0 +1,18 @@
+{{- if eq .chezmoi.os "darwin" -}}
+#!/bin/sh
+# The source hash makes chezmoi rerun this script when the job definition changes.
+# plist: {{ include "private_Library/LaunchAgents/local.track-config-drift.plist.tmpl" | sha256sum }}
+# Runs after chezmoi writes the plist, so launchctl loads the new definition.
+
+set -eu
+
+domain="gui/$(/usr/bin/id -u)"
+label="local.track-config-drift"
+plist="{{ .chezmoi.homeDir }}/Library/LaunchAgents/${label}.plist"
+
+/bin/launchctl bootout "${domain}/${label}" 2>/dev/null || true
+/bin/launchctl bootstrap "${domain}" "${plist}"
+{{- else -}}
+#!/bin/sh
+# This LaunchAgent is only installed on macOS.
+{{- end }}
