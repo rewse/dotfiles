@@ -37,6 +37,10 @@ When ssh, git, or Ansible fails with an SSH authentication or agent error in a R
 
 When a subagent running Claude Fable or GPT Astra fails with a rate limit error, rerun it on Claude Opus or GPT Sol respectively instead of retrying the same model. Both models have tight rate limits in this environment, so retries on them tend to fail again.
 
+### Subagents in Rex
+
+When running inside a Rex terminal, where `REX_BLOCK` is set, dispatch, wait on, and resume every subagent that a superpowers skill asks for through the `rex-subagents` skill instead of the harness's subagent tool. Subagents that no superpowers skill asks for, such as codebase exploration, still use the harness's subagent tool.
+
 ### Unexpected Changes
 
 Treat unexpected edits to your work as user changes. Preserve them, incorporate new requirements without losing the broader task, and avoid repeating completed work unless the change invalidates it.
@@ -125,7 +129,7 @@ The shell aliases `cp`, `ln`, `mv`, and `rm` to their `-i` forms, so a non-inter
 
 ### Kiro CLI in Scripts
 
-When a script or job runs `kiro-cli chat --no-interactive`, set `KIRO_HOME` to a temporary directory, created with `mktemp -d` or Python's `tempfile` so that only its owner can open it (mode 0700), that holds only the agent the job needs, at `$KIRO_HOME/agents/<name>.json`, select it with `--agent`, and run from an empty working directory. Otherwise kiro-cli loads `~/.kiro` and any workspace `.kiro`, including the `main` agent and its `permissions.yaml`, which lets approve-for-me judge commands, along with its MCP servers and hooks. Give the agent `"tools": []` and pass `--trust-tools=` unless the job needs a tool. Omit `permissions` from the agent, because kiro-cli 3 fails with "Mode not found" when its `policies` list is empty.
+When a script or job runs `kiro-cli chat --no-interactive` for work other than a `rex-subagents` dispatch, which runs delegated work under the user's own Kiro agent and permissions, set `KIRO_HOME` to a temporary directory, created with `mktemp -d` or Python's `tempfile` so that only its owner can open it (mode 0700), that holds only the agent the job needs, at `$KIRO_HOME/agents/<name>.json`, select it with `--agent`, and run from an empty working directory. Otherwise kiro-cli loads `~/.kiro` and any workspace `.kiro`, including the `main` agent and its `permissions.yaml`, which lets approve-for-me judge commands, along with its MCP servers and hooks. Give the agent `"tools": []` and pass `--trust-tools=` unless the job needs a tool. Omit `permissions` from the agent, because kiro-cli 3 fails with "Mode not found" when its `policies` list is empty.
 
 ### Pager Prevention
 
