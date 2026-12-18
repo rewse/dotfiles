@@ -10,6 +10,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 AFTER_SCRIPTS = {
     "run_after_sync-muse-skills.sh.tmpl",
     "run_onchange_after_reload-local-cache-cleanup.sh.tmpl",
+    "run_onchange_after_reload-track-config-drift.sh.tmpl",
 }
 
 
