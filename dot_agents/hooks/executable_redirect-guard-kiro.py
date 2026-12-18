@@ -7,9 +7,10 @@ allow for `git log`. This hook blocks (exit 2) any `>`, `>>`, `&>`, or `>|`, or
 zsh's `>!` forms, whose target is outside the paths Kiro may write without
 asking (the session's working directory, /tmp, ~/Desktop, ~/Downloads, and
 device files), which sends the model to the write tool, where Kiro asks for
-approval. A target that a variable, command substitution, glob, or process
-substitution builds is blocked too, since it cannot be resolved here, and so is
-a relative target in a command that changes directory first.
+approval. A target that a variable, command substitution, glob, process
+substitution, zsh brace expansion, or zsh `=command` expansion builds is
+blocked too, since it cannot be resolved here, and so is a relative target in a
+command that changes directory first.
 
 Bash and shlex disagree on a few points, which the parsing handles:
 
@@ -59,7 +60,11 @@ import shlex
 import sys
 
 DEVICES = {"/dev/null", "/dev/stderr", "/dev/stdin", "/dev/stdout"}
-UNRESOLVABLE = set("$`*?[(")
+# `{` starts zsh brace expansion, which can yield several targets that MULTIOS
+# all writes.
+UNRESOLVABLE = set("$`*?[({")
+# zsh EQUALS expansion turns a word that starts with `=` into a command's path.
+EQUALS = "="
 # shlex's default punctuation_chars; it fuses adjacent ones into one token.
 PUNCTUATION = set("();<>|&")
 # shlex comment characters for each tokenizing pass. Without comments, an
@@ -115,7 +120,11 @@ def allowed_roots(cwd: str) -> list[str]:
 
 
 def resolve(target: str, cwd: str) -> str | None:
-    if UNRESOLVABLE & set(target) or CONTROL.search(target):
+    if (
+        UNRESOLVABLE & set(target)
+        or CONTROL.search(target)
+        or target.startswith(EQUALS)
+    ):
         return None
     # ~user expands to another account's home, which this hook does not look up.
     if target.startswith("~") and target != "~" and not target.startswith("~/"):
