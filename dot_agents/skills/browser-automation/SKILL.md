@@ -1,15 +1,38 @@
 ---
 name: browser-automation
-description: Personal browser automation preferences and configuration. Use when the user needs web automation, browser interaction, headed mode, or connecting to the user's Google Chrome via CDP. Also use when agent-browser is about to be used, to ensure correct engine selection and connection settings.
+description: Personal browser automation preferences and configuration. Use when the user needs web automation or browser interaction, a site they are signed in to, their open tabs, headed mode, or a connection to their Google Chrome via CDP. Also use when agent-browser or cra is about to be used, to choose between them and apply the correct engine and connection settings.
 ---
 
 # Browser Automation
 
-### Preferred Option: agent-browser
+## Choosing a Tool
 
-Use `agent-browser` for web automation. Activate the `agent-browser` skill before the first command.
+| Task | Tool |
+|---|---|
+| Public pages that need no login, scraping, testing, or any Linux host | `agent-browser` with Lightpanda ([agent-browser](#agent-browser)) |
+| A site the user is signed in to, their open tabs, or a page that needs their extensions | `cra` ([Cra](#cra-signed-in-and-the-users-tabs)) |
+| The same, when Cra cannot do it | `agent-browser` connected to Google Chrome ([Fallback](#fallback-connect-to-chrome)) |
 
-#### Engine Selection
+## Cra: Signed-In and the User's Tabs
+
+Cra is the user's default browser on their Macs, so their current logins and the 1Password extension live in its profile. Activate the `cra` skill before the first `cra` command and follow it.
+
+- Find a tab with `tabs_search`. `tabs_list` fails with `Result exceeds 200,000 UTF-8 bytes` because the user keeps many pinned tabs.
+- `page_wait text=` matches body text and `title=` a substring of the title. Read the page with `page_read` when a wait times out, because the page has often loaded with a different title or body than expected.
+- `tab_open windowless=true` still brings the page in front of the user while Cra's "Show what agents do" setting is on.
+
+Fall back to Chrome when any of these holds:
+
+- `cra` is not installed, or the host is not macOS.
+- `cra` exits with code 3 (Cra is unreachable) after the user was asked to open Cra and enable Settings ▸ AI ▸ Agents ▸ Allow local agents to control Cra.
+- The site needs a login or an extension that only the user's Chrome profile has.
+- The site does not work in Cra.
+
+## agent-browser
+
+Use `agent-browser` for pages that need no login. Activate the `agent-browser` skill before the first command.
+
+### Engine Selection
 
 Use `--engine lightpanda` by default. It is ~10x faster and uses ~16x less memory than Chrome.
 
@@ -23,11 +46,11 @@ agent-browser --engine lightpanda open <url>
 agent-browser open <url>
 ```
 
-When authentication or headed mode is needed, connect to the user's running Google Chrome instead of launching a new Chrome engine. See [Headed Mode: Connect to Chrome](#headed-mode-connect-to-chrome) below.
+When authentication or headed mode is needed, use Cra. Do not launch a new Chrome engine for it, because that profile has no logins or extensions.
 
-#### Headed Mode: Connect to Chrome
+## Fallback: Connect to Chrome
 
-Connect to the user's Google Chrome over CDP when authentication or headed mode is needed. This attaches to the real default profile (`~/Library/Application Support/Google/Chrome/Default`), so installed extensions such as 1Password and existing login state are available.
+Connect `agent-browser` to the user's Google Chrome over CDP only when Cra cannot do the task (see the fallback conditions under [Cra](#cra-signed-in-and-the-users-tabs)). This attaches to the real default profile (`~/Library/Application Support/Google/Chrome/Default`), so installed extensions such as 1Password and existing login state are available.
 
 One-time setup: open `chrome://inspect/#remote-debugging` in Chrome and enable "Allow remote debugging for this browser instance" (requires Chrome 144+). The setting persists in `Local State` under `devtools.remote_debugging.user-enabled`, and Chrome then listens on port 9222 on every normal launch.
 
