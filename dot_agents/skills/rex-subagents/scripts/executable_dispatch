@@ -14,7 +14,8 @@
 # Each agent runs non-interactively with its automatic approval reviewer,
 # because nobody can answer a permission prompt in a headless session:
 # Claude Code with the auto permission mode, Codex with --approve-for-me, and
-# Kiro with the approve-for-me policy in the user's permissions.yaml. Claude
+# Kiro with the approve-for-me policy in the user's permissions.yaml and its
+# trust classifier enforced. Claude
 # Code and Codex also have their subagent tools disabled. REX_BLOCK is unset
 # in the subagent so that the Rex SessionStart hooks do not ask it to rename
 # tabs and the Rex subagent rule does not apply to it.
@@ -64,7 +65,12 @@ run() {
           "$run_dir/run.jsonl" >"$run_dir/session_id"
       ;;
     kiro)
-      kiro-cli "$@" <"$run_dir/prompt.md" 2>"$run_dir/stderr.log" |
+      # Kiro applies the approve-for-me policy only when the trust classifier
+      # is enforced. The interactive session sets this variable for its own
+      # shell, but a new Rex tab does not inherit it, and without it every
+      # shell command asks and --no-interactive denies it.
+      KIRO_TRUST_CLASSIFIER_MODE=enforce \
+        kiro-cli "$@" <"$run_dir/prompt.md" 2>"$run_dir/stderr.log" |
         tee "$run_dir/run.jsonl" |
         jq -rj --unbuffered '
           select(.type == "sessionUpdate") | .data.update

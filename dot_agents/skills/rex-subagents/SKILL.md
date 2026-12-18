@@ -39,7 +39,7 @@ bash ~/.agents/skills/rex-subagents/scripts/dispatch \
 - `--cwd` is the working tree the subagent works in, normally the worktree the calling skill set up.
 - `--name` labels the tab. Write it as `<task>-<dispatch> <what this subagent does>`: the plan's task number, the dispatch's sequence number within that task, then the task's action in sentence case. For Task 1, the implementer is `1-1 Add config parser`, its reviewer `1-2 Review config parser`, and the first fix round `1-3 Fix review findings`. Use `0` as the task number for work outside the plan's tasks, such as `0-1 Review whole branch`.
 
-Each subagent runs with its CLI's automatic approval reviewer, because nobody can answer a permission prompt in a headless session: Claude Code with `--permission-mode auto`, Codex with `--approve-for-me`, and Kiro with the approve-for-me policy in the user's `permissions.yaml`. Claude Code and Codex start with their subagent tools disabled; for Kiro, the no-subagents contract in the calling skill's prompt is the only guard.
+Each subagent runs with its CLI's automatic approval reviewer, because nobody can answer a permission prompt in a headless session: Claude Code with `--permission-mode auto`, Codex with `--approve-for-me`, and Kiro with the approve-for-me policy in the user's `permissions.yaml`, which the script enables by setting `KIRO_TRUST_CLASSIFIER_MODE=enforce` because a new tab does not inherit it. Claude Code and Codex start with their subagent tools disabled; for Kiro, the no-subagents contract in the calling skill's prompt is the only guard.
 
 ## Wait and Read
 
