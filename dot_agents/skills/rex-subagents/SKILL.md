@@ -34,7 +34,7 @@ bash ~/.agents/skills/rex-subagents/scripts/dispatch \
   --prompt-file /tmp/sdd/task-1-dispatch.md
 ```
 
-- `--agent` is `claude`, `codex`, or `kiro`. Use the agent the user named for that role; otherwise use the CLI you are running in.
+- `--agent` is `claude`, `codex`, or `kiro`. Use the agent the user named for that role; otherwise use the CLI you are running in. Codex needs version 0.179.0 or later, and the script refuses older builds before opening a tab.
 - `--model` is required, because the calling skills require an explicit model per dispatch. Pass a name the chosen CLI accepts: `haiku`, `sonnet`, `opus`, or `fable` for Claude Code; a model ID such as `global.openai.gpt-6.2-sol` for Codex; an ID that `kiro-cli chat --list-models` prints, such as `claude-haiku-5.5`, `claude-sonnet-5.5`, or `claude-opus-5.5`, for Kiro. `--effort` sets the effort level.
 - `--cwd` is the working tree the subagent works in, normally the worktree the calling skill set up.
 - `--name` labels the tab. Write it as `<task>-<dispatch> <what this subagent does>`: the plan's task number, the dispatch's sequence number within that task, then the task's action in sentence case. For Task 1, the implementer is `1-1 Add config parser`, its reviewer `1-2 Review config parser`, and the first fix round `1-3 Fix review findings`. Use `0` as the task number for work outside the plan's tasks, such as `0-1 Review whole branch`.
@@ -52,7 +52,7 @@ Decide by stdout, not by the exit status, because `rex wait` exits with the suba
 - Finished: stdout is `{"exit_code":N}`. Read `result.md`. A non-zero `N` or an empty result means the session failed; read `stderr.log` and the end of `run.jsonl` in the run directory.
 - Still running: stdout is empty and stderr says "wait timed out". Post one line of status to the user and run the wait again as a new command.
 
-Keep `--for` under the harness's command timeout (10 minutes in Claude Code). With several subagents running, wait on each block in turn; a block that already exited returns at once. A subagent that needs input ends and says so in its report (`NEEDS_CONTEXT`, `BLOCKED`), because its tab cannot take answers.
+Give the shell command a timeout longer than `--for`. In Claude Code, the Bash tool stops a command after 2 minutes unless its `timeout` parameter says otherwise, so run the wait with `timeout: 600000`, the maximum. Where the controller's shell tool cannot wait that long, lower `--for` below its limit. With several subagents running, wait on each block in turn; a block that already exited returns at once. A subagent that needs input ends and says so in its report (`NEEDS_CONTEXT`, `BLOCKED`), because its tab cannot take answers.
 
 ## Resume
 
@@ -75,6 +75,7 @@ The resumed session opens in a new tab with a new run directory. Claude Code and
 | Inventing `rex spawn`, `rex send`, or similar | Use the `dispatch` script; Rex has no subagent command. |
 | Typing a follow-up into the subagent's tab with `rex send` | Dispatch with `--resume`; the tab runs a headless process that takes no input. |
 | Naming tabs `Task 1 Impl` | Name the action: `1-1 Add config parser`. |
+| Running the 9-minute wait with Claude Code's default Bash timeout | Set the Bash tool's `timeout` to 600000; the default stops the command after 2 minutes. |
 | Looping `until rex wait ...` | Run one bounded wait per command; a subagent that exits non-zero makes the loop spin forever. |
 | Guessing a Kiro model ID such as `claude-sonnet-5-5` | Kiro IDs use dots: `claude-sonnet-5.5`. |
 | Reading `session_id` before the wait returns | Codex and Kiro write it only once the session ends. |

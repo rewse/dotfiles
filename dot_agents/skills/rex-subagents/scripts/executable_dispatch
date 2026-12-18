@@ -130,16 +130,21 @@ case "$agent" in
     ;;
   codex)
     command -v codex >/dev/null || die "codex not found"
+    # --no-subagents first shipped in Codex 0.179.0. Check before opening a
+    # tab, because an older build exits there on the unknown option.
+    codex exec --help 2>/dev/null | grep -q -- '--no-subagents' ||
+      die "codex exec lacks --no-subagents; Codex 0.179.0 or later is required"
+    # multi_agent_v2 overrides --no-subagents, so disable it on every run.
     # `codex exec resume` takes neither --approve-for-me nor --no-subagents;
     # the resumed thread keeps the choices it started with.
     if [[ -n "$resume" ]]; then
       session_id=$resume
-      args=(exec resume "$session_id" -m "$model" --json
-        -o RESULT_FILE -)
+      args=(exec resume --disable multi_agent_v2 -m "$model" --json
+        -o RESULT_FILE "$session_id" -)
     else
       session_id=""
-      args=(exec --approve-for-me --no-subagents -m "$model" --json
-        -o RESULT_FILE -)
+      args=(exec --approve-for-me --no-subagents --disable multi_agent_v2
+        -m "$model" --json -o RESULT_FILE -)
     fi
     [[ -n "$effort" ]] && args+=(-c "model_reasoning_effort=$effort")
     ;;
