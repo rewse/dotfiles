@@ -53,7 +53,7 @@ This pane is in the Rex tab \`$window_id\`, labeled "$window_label", of the sess
 
 When handling the first request that identifies the work, name the tab and the session without waiting for the user to ask, and before loading the rex skill.
 
-- Rename this tab to the task: \`rex window rename $window_id 'Label'\`. Use one to four words in title case, such as \`Issue 52\` or \`Naming Hooks\`. Leave out the agent's name, because the tab icon shows it. Rename the tab again when the user moves on to a different task.
+- Rename this tab to the task: \`rex window rename $window_id 'Label'\`. Name what the work does in two to five words in sentence case, such as \`Fix login redirect\`. An issue or pull request number may lead the label, as in \`#52 Fix login redirect\`, but never stands alone. Leave out the agent's name, because the tab icon shows it. Rename the tab again when the user moves on to a different task.
 - Rename the session to the project or repository: \`rex session rename 'label'\`. Use one to three lowercase words joined by hyphens, such as \`dotfiles\` or \`meetnote\`. Keep the existing label if it already names the project, and leave it alone when the session holds other tabs.
 - Do not rename any other tab.
 EOF
