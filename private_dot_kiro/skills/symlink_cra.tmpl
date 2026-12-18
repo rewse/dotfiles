@@ -1,1 +1,3 @@
+{{- if stat (joinPath .chezmoi.homeDir ".agents" "skills" "cra" "SKILL.md") -}}
 {{ .chezmoi.homeDir }}/.agents/skills/cra
+{{- end }}
