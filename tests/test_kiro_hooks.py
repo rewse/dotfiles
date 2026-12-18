@@ -263,9 +263,32 @@ class RedirectGuardKiroTest(unittest.TestCase):
             "git log > $HOME/x",
             "git log > `pwd`/x",
             "echo hi >(cat)",
+            # zsh brace expansion, with MULTIOS writing every word it yields.
+            "echo pwned > {~/.zshrc,out}",
+            "echo pwned > out{,~/.zshrc}",
+            "echo pwned > {a..c}",
+            "echo pwned 2> {~/.zshrc,out}",
+            "echo pwned &> {~/.zshrc,out}",
+            # zsh EQUALS expansion turns =cmd into the command's path.
+            "echo x > =ls",
+            "echo x >> =git",
+            "echo x >! =git",
+            "echo x >!=git",
+            "echo x >| =git",
         ):
             with self.subTest(command=command):
                 self.assert_blocked(command)
+
+    def test_allows_targets_without_zsh_expansions(self) -> None:
+        for command in (
+            "echo x > out",
+            "echo x >> /tmp/a.log",
+            "echo x > ~/Desktop/a=b",
+            "echo x 2>&1 > out",
+            "echo x > /dev/null",
+        ):
+            with self.subTest(command=command):
+                self.assert_silent(command)
 
     def test_blocks_writes_to_the_terminal(self) -> None:
         self.assert_blocked("printf x > /dev/tty")
