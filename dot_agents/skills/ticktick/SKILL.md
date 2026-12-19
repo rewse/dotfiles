@@ -5,7 +5,7 @@ description: Use when the user wants to read or change TickTick data, such as ta
 
 # TickTick
 
-Use the `ticktick` CLI (`@ticktick/ticktick-cli`) for every TickTick request. It is already signed in. When a call fails with an authentication error, run `ticktick auth status` and ask the user to run `ticktick auth login`; do not handle a token yourself.
+Use the `ticktick` CLI (`@ticktick/ticktick-cli`) for every TickTick request. It is already signed in. When a call fails with an authentication error, run `ticktick auth status` and ask the user to run `ticktick auth login`; do not handle a token yourself. The CLI writes the token to `~/.config/ticktick-cli/config.json` with mode 0644, so chezmoi keeps that directory at 0700. If `ls -ld ~/.config/ticktick-cli` shows any group or other permission, run `chmod 700 ~/.config/ticktick-cli` before signing in, and never read `config.json`.
 
 The commands below cover tasks, projects, and tags. Run `--help` only for a command or option this file does not list, such as `habit`, `focus`, `countdown`, reminders, or recurrence.
 
@@ -30,11 +30,19 @@ ticktick task search "Hugo" --projects <projectId> --status 0   # "<taskId> [pri
 
 There is no `task list`; use `project data` for a list's open tasks and `task search` or `task filter` to find tasks across lists.
 
+`project list` leaves out the Inbox. Its ID is `inbox` followed by the user ID, and it appears as the `projectId` of tasks completed in the Inbox; widen the date range if this prints nothing:
+
+```bash
+ticktick task completed --start-date 2026-01-01T00:00:00+0900 \
+  --end-date 2026-12-31T23:59:59+0900 --json | jq -r '.[].projectId' | rg -m1 '^inbox'
+```
+
 ## Tasks
 
 ```bash
-# Create (omit --project for the inbox). Optional: --content, --priority 0|1|3|5,
-# --tags a,b, --start-date, --items "Step 1,Step 2", --parent-id, --reminders, --repeat
+# Create (--project is required; pass the Inbox ID for the Inbox). Optional: --content,
+# --priority 0|1|3|5, --tags a,b, --start-date, --items "Step 1,Step 2", --parent-id,
+# --reminders, --repeat
 ticktick task create --title "Buy milk" --project <projectId> \
   --all-day --time-zone Asia/Tokyo --due-date 2026-12-25T00:00:00+0900
 
