@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 自動 PR レビューのあるリポジトリでは1コミットでも PR にするルールに変え、公開リポジトリ11個では GitHub が直接プッシュを拒否するようにする。
+**Goal:** 自動 PR レビューのあるリポジトリでは1コミットでも PR にするルールに変え、公開リポジトリ9個では GitHub が直接プッシュを拒否するようにする。
 
-**Architecture:** 共通ルール、github-config スキル、project-dep-update スキルの文面を書き換え、11リポジトリの `Protect main` ルールセットで管理者ロールの `bypass_mode` を `pull_request` に変える。コードの変更はない。
+**Architecture:** 共通ルール、github-config スキル、project-dep-update スキルの文面を書き換え、9リポジトリの `Protect main` ルールセットで管理者ロールの `bypass_mode` を `pull_request` に変える。コードの変更はない。
 
 **Tech Stack:** Markdown(chezmoi 管理のルールとスキル)、GitHub REST API(`gh api`)。
 
@@ -14,14 +14,14 @@
 
 - ルールとスキルは英語で書き、段落は改行しない(Line Wrapping)。
 - コミットは Conventional Commits。`dot_*` と `.chezmoitemplates/*` は `docs:` にしない(このリポジトリの AGENTS.md)。
-- ルールセットを変更する対象は次の11個に限る: actions、ansible-playbooks、cloudfront-waf、dotfiles、gnucash-import-agent、gnucash-quick-expense、mac-power-monitor-mqtt、rewse-blog、textlint-config-rewse、textlint-rule-ja-space-around-phrase、zenn-content。
-- continuum-github、enecoq-data-fetcher、outlook-to-icloud-calendar のルールセットには触れない。
+- ルールセットを変更する対象は次の9個に限る: actions、ansible-playbooks、cloudfront-waf、dotfiles、gnucash-import-agent、gnucash-quick-expense、mac-power-monitor-mqtt、rewse-blog、zenn-content。
+- continuum-github、enecoq-data-fetcher、outlook-to-icloud-calendar、textlint-config-rewse、textlint-rule-ja-space-around-phrase のルールセットには触れない。
 - ルールセットの変更は外部への書き込みなので、実行直前に利用者の確認を取る。
 
 ## Review Focus
 
 - このブランチの PR 自体: dotfiles のバイパスを先に変えると、マージ前の修正プッシュ以外に main への直接プッシュができなくなる。Task 4 は PR を作ったあと、マージの前後どちらでもよいが、main に直接プッシュする予定の作業が他のセッションに残っていないか利用者に確認してから実行する。
-- 管理者権限で main に直接プッシュする自動処理: 11リポジトリの workflow や fox 上のジョブが、利用者の PAT や SSH 鍵で main にプッシュしていると止まる。Task 4 Step 1 で確認する。
+- 管理者権限で main に直接プッシュする自動処理: 9リポジトリの workflow や fox 上のジョブが、利用者の PAT や SSH 鍵で main にプッシュしていると止まる。Task 4 Step 1 で確認する。
 - 非公開リポジトリでの PR: Pullfrog は自動マージしないので、ルールの「Pullfrog が merge しなければ利用者に頼む」で回ることを Task 1 の文面で確かめる。
 - Pullfrog の Fix CI のプッシュ: PR ブランチへのプッシュはルールセットの対象外(default branch のみ)なので影響しない。Task 4 Step 4 で `target` と `conditions` を変えていないことを確かめる。
 - レビューのないリポジトリ(フォーク、`.github`): ルールの条件から外れ、直接プッシュのままになることを Task 1 の文面で確かめる。
@@ -90,17 +90,17 @@ git commit -m "feat(github-config): limit the Protect main admin bypass to pull 
 git commit -m "feat(project-dep-update): open pull requests instead of pushing to main" -- dot_agents/skills/project-dep-update/SKILL.md
 ```
 
-### Task 4: 11リポジトリのバイパスを PR 経由のみにする
+### Task 4: 9リポジトリのバイパスを PR 経由のみにする
 
 **Files:** なし(GitHub の設定)
 
 - [ ] **Step 1: 管理者権限で main に直接プッシュする自動処理がないか確かめる**
 
-11リポジトリの `.github/workflows/*.yml` を `rg -n "git push|contents: write"` で調べ、`GITHUB_TOKEN` 以外のトークンで default branch にプッシュするものを探す。fox のジョブは `~/git/ansible-playbooks` を `rg -n "git push"` で調べる。見つかったら止めて利用者に相談する。
+9リポジトリの `.github/workflows/*.yml` を `rg -n "git push|contents: write"` で調べ、`GITHUB_TOKEN` 以外のトークンで default branch にプッシュするものを探す。fox のジョブは `~/git/ansible-playbooks` を `rg -n "git push"` で調べる。見つかったら止めて利用者に相談する。
 
 - [ ] **Step 2: 利用者の確認を取る**
 
-対象11リポジトリと、変更が `bypass_actors` の `bypass_mode` だけであることを示して確認を取る。
+対象9リポジトリと、変更が `bypass_actors` の `bypass_mode` だけであることを示して確認を取る。
 
 - [ ] **Step 3: 各リポジトリで変更する**
 
@@ -108,8 +108,8 @@ git commit -m "feat(project-dep-update): open pull requests instead of pushing t
 
 - [ ] **Step 4: 結果を確かめる**
 
-Run: 11リポジトリで `gh api repos/rewse/<repo>/rulesets/<id> -q '"\(.target) \(.conditions.ref_name.include) \(.bypass_actors|map("\(.actor_type)/\(.bypass_mode)"))"' | cat`
-Expected: すべて `branch ["~DEFAULT_BRANCH"] ["RepositoryRole/pull_request"]`。除外した3リポジトリは `RepositoryRole/always` のまま。
+Run: 9リポジトリで `gh api repos/rewse/<repo>/rulesets/<id> -q '"\(.target) \(.conditions.ref_name.include) \(.bypass_actors|map("\(.actor_type)/\(.bypass_mode)"))"' | cat`
+Expected: すべて `branch ["~DEFAULT_BRANCH"] ["RepositoryRole/pull_request"]`。除外した5リポジトリは `RepositoryRole/always` のまま。
 
 ### Task 5: 検証して PR にする
 

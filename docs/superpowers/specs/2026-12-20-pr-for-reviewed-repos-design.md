@@ -21,20 +21,20 @@ Pullfrog のレビューが実際に役立つようになったので、レビ�
 ## 変更内容
 
 1. `.chezmoitemplates/rules/common-standards.md` の Pull Request Standards: 「1コミットなら default branch に直接プッシュ」を、自動 PR レビュー(rewse/* では `.github/workflows/pullfrog.yml`)のあるリポジトリでは1コミットでも PR、ないリポジトリでは従来どおりと書き換える。
-2. `dot_agents/skills/github-config/SKILL.md` の Rulesets → Protect main: 管理者ロールのバイパスを `always` から `pull_request` に変える旨と、その理由(直接プッシュを拒否し、PR 上では失敗したチェックを越えてマージできる)に書き換える。現在の「1コミットの直接プッシュを通すため」という理由は削る。移行中の3つのリポジトリ(後述)は一時的な例外なので SKILL.md には書かない(設計者の判断)。
-3. Pullfrog のある公開リポジトリ(現時点で14個)のうち、後述の3つを除く11個の `Protect main` ルールセットで、管理者ロールの `bypass_mode` を `pull_request` に変える。
+2. `dot_agents/skills/github-config/SKILL.md` の Rulesets → Protect main: 管理者ロールのバイパスを `always` から `pull_request` に変える旨と、その理由(直接プッシュを拒否し、PR 上では失敗したチェックを越えてマージできる)に書き換える。現在の「1コミットの直接プッシュを通すため」という理由は削る。移行中の5つのリポジトリ(後述)は一時的な例外なので SKILL.md には書かない(設計者の判断)。
+3. Pullfrog のある公開リポジトリ(現時点で14個)のうち、後述の5つを除く9個の `Protect main` ルールセットで、管理者ロールの `bypass_mode` を `pull_request` に変える。
 4. `dot_agents/skills/project-dep-update/SKILL.md`: 各リポジトリの main へ直接プッシュする手順を、リポジトリごとにブランチと PR を作る手順に書き換える。公開リポジトリは Pullfrog の自動マージを待ち、非公開リポジトリ(stock-price-fetcher)は利用者にマージを頼む。プッシュ後の `gh run list` による確認は、PR のチェックとマージの確認に置き換える。
 
 ## リリースで main に直接プッシュするリポジトリ
 
-continuum-github、enecoq-data-fetcher、outlook-to-icloud-calendar は、`make release-*` がバージョン更新のコミットを作って main とタグを一緒に直接プッシュする。バイパスを `pull_request` にするとリリースできなくなるため、この3つは本設計の 3 から外す。
+continuum-github、enecoq-data-fetcher、outlook-to-icloud-calendar は、`make release-*` がバージョン更新のコミットを作って main とタグを一緒に直接プッシュする。textlint-config-rewse と textlint-rule-ja-space-around-phrase も、`npm run release:*` の `npm version && git push` が同じことをする。バイパスを `pull_request` にするとリリースできなくなるため、この5つは本設計の 3 から外す。
 
-この3つはバージョンをタグから決める方式に移し、リリースをタグのプッシュだけにする(Python は hatch-vcs など、outlook-to-icloud-calendar は Info.plist をビルド時に書き込む)。これはリポジトリごとの別作業として設計し、その作業の最後に `bypass_mode` を `pull_request` に変える。それまでの間も、変更1のルールにより、リリース以外の変更は1コミットでも PR にする。
+この5つはバージョンをタグから決める方式に移し、リリースをタグのプッシュだけにする(Python は hatch-vcs など、outlook-to-icloud-calendar は Info.plist をビルド時に書き込む、npm はリリースの workflow でタグからバージョンを書き込んでから publish する)。これはリポジトリごとの別作業として設計し、その作業の最後に `bypass_mode` を `pull_request` に変える。それまでの間も、変更1のルールにより、リリース以外の変更は1コミットでも PR にする。
 
 検討した案:
 
-- バイパスを `always` のまま残す: 変更は最小だが、3つのリポジトリで強制が効かない。
-- バージョン更新を PR にする: リリースが2段階になり、スクリプトと AGENTS.md を3つずつ書き換えても main へのコミットは残る。
+- バイパスを `always` のまま残す: 変更は最小だが、5つのリポジトリで強制が効かない。
+- バージョン更新を PR にする: リリースが2段階になり、リリースの手順をリポジトリごとに書き換えても main へのコミットは残る。
 - タグからバージョンを決める: main へのコミット自体がなくなり、強制と両立する。**これを採用した。**
 
 ## 制約
