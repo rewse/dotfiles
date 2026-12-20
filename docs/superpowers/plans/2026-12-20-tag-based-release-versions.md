@@ -22,17 +22,25 @@
 
 ## 共通のインターフェース
 
-各リポジトリで同じ動きをする2つのスクリプト。ファイル名はリポジトリの命名(Python は `snake_case`、他は `kebab-case`)に合わせる。
+各リポジトリで同じ名前、同じ動きの2つのスクリプトを置く。シェルスクリプトのファイル名は Google Shell Style Guide に合わせてアンダースコア区切りにする。
 
-- `set` スクリプト `set_version.sh <tag>` / `set-version.sh <tag> [<file>]`: 引数の数が違えば usage を出して exit 2。タグが形に合わなければ `error: invalid release tag '<tag>'` で exit 1。合えば `v` を除いた値をバージョンファイルに書き込み、書き込んだ値を読み戻してタグと一致しなければ exit 1。
-- `bump` スクリプト `bump_version.sh` / `bump-version.sh {major|minor|patch} [--push]`: `git fetch --quiet --tags origin main` のあと、形に合う最新のタグ(`git tag --list 'v*' --sort=-v:refname` から形でふるう)から次のバージョンを計算する。タグが1つもなければ `No release tag found` で失敗する。安全確認のあと HEAD に軽量タグを作る。コミットは作らない。`--push` のときは `git push origin "refs/tags/$tag"` だけを行い、ないときはそのコマンドを表示する。
+| リポジトリ | `set` スクリプト | `bump` スクリプト |
+|---|---|---|
+| continuum-github | `scripts/set_version.sh`(新規) | `scripts/bump_version.sh`(書き換え) |
+| enecoq-data-fetcher | `scripts/set_version.sh`(新規) | `scripts/bump_version.sh`(書き換え) |
+| outlook-to-icloud-calendar | `scripts/set_version.sh`(新規) | `scripts/bump_version.sh`(`bump-version.sh` を改名して書き換え) |
+| textlint-config-rewse | `scripts/set_version.sh`(新規) | `scripts/bump_version.sh`(新規) |
+| textlint-rule-ja-space-around-phrase | `scripts/set_version.sh`(新規) | `scripts/bump_version.sh`(新規) |
+
+- `set_version.sh <tag>`: 引数の数が違えば usage を出して exit 2。タグが形に合わなければ `error: invalid release tag '<tag>'` で exit 1。合えば `v` を除いた値をバージョンファイルに書き込み、書き込んだ値を読み戻してタグと一致しなければ exit 1。outlook-to-icloud-calendar だけは、テスト用に2つ目の引数で Info.plist のパスを渡せる(省略時は `Resources/Info.plist`)。
+- `bump_version.sh {major|minor|patch} [--push]`: `git fetch --quiet --tags origin main` のあと、形に合う最新のタグ(`git tag --list 'v*' --sort=-v:refname` から形でふるう)から次のバージョンを計算する。タグが1つもなければ `No release tag found` で失敗する。安全確認のあと HEAD に軽量タグを作る。コミットは作らない。`--push` のときは `git push origin "refs/tags/$tag"` だけを行い、ないときはそのコマンドを表示する。
 
 ## Review Focus
 
 - 手元に origin のタグがない clone: 古いタグから計算して既存のバージョンを作らないよう、`git fetch --tags` のあとに計算し、origin に同じタグがあれば拒否する。各リポジトリの bump のテストで「origin にだけあるタグ」を置いて確かめる。
 - 形に合わないタグ(`v1.2.3-rc1`、`1.2.3`): 計算から外れること、`set` が拒否することを各テストで確かめる。
 - ワークフローの再実行: 毎回新しい checkout に書き込むので結果は同じになる。`set` を2回続けて呼んでも同じ値になることをテストで確かめる。
-- 仮のバージョン `0.0.0` のまま公開されること: 書き込みのあとに成果物のバージョンをタグと照らす。Python は wheel のファイル名、npm は `package.json`、outlook は `check-tag-version.sh`。
+- 仮のバージョン `0.0.0` のまま公開されること: 書き込みのあとに成果物のバージョンをタグと照らす。Python は wheel のファイル名、npm は `package.json`、outlook は `check_tag_version.sh`。
 - `set` がファイルの形を壊すこと: 書き込みは該当行だけを置き換え、Python と npm はビルドやテストが通ることで確かめる。
 
 ---
@@ -86,28 +94,31 @@ Expected: どちらも成功。
 ### Task 3: outlook-to-icloud-calendar
 
 **Files:**
-- Create: `scripts/set-version.sh`
-- Modify: `scripts/bump-version.sh`、`scripts/tests/test_release_checks.sh`、`Resources/Info.plist`、`.github/workflows/release.yml`、`Makefile`(必要なら help)、`AGENTS.md`(Releases の節)
+- Create: `scripts/set_version.sh`
+- Rename: ハイフン区切りのスクリプト8本をアンダースコア区切りにする(`scripts/` の `build-app.sh`、`build-dmg.sh`、`bump-version.sh`、`check-signature.sh`、`check-tag-version.sh`、`ci-import-signing-identity.sh`、`create-signing-identity.sh` と `scripts/tests/make-throwaway-p12.sh`。例: `build_app.sh`)
+- Modify: `scripts/bump_version.sh`、`scripts/tests/test_release_checks.sh`、`Resources/Info.plist`、`.github/workflows/release.yml`、`.github/workflows/test.yml`、`Makefile`、`AGENTS.md`、ほか改名したスクリプトを参照するファイルすべて
 
-**Interfaces:** `set-version.sh <tag> [<Info.plist>]` は既定で `Resources/Info.plist` の `CFBundleShortVersionString` を書き換え、書き込んだあと `check-tag-version.sh` で照らす。`check-tag-version.sh` は変えない。
+- [ ] **Step 0: 改名だけのコミットを作る** — `git mv` で8本を改名し、`rg -n "build-app|build-dmg|bump-version|check-signature|check-tag-version|ci-import-signing-identity|create-signing-identity|make-throwaway-p12" --glob '!docs/superpowers/archive/**' --glob '!CHANGELOG*'` が何も出さなくなるまで参照を直す。`bash scripts/tests/test_release_checks.sh` と pre-commit が通ることを確かめて、`refactor: name shell scripts with underscores` でコミットする。
 
-- [ ] **Step 1: 失敗するテストを書く** — `test_release_checks.sh` の `expect` を使って足す。`set-version.sh v1.2.4 <plist>` で exit 0 のあと `check-tag-version.sh v1.2.4 <plist>` が exit 0、2回目も同じ、`1.2.4` と `v1.2.4-rc1` で exit 1 と `invalid release tag`、引数なしで exit 2。bump のテストは Task 1 の bump のテストと同じ観点(HEAD へのタグ、コミットなし、タグだけのプッシュ、origin だけのタグ、形に合わないタグ、タグなし、拒否)に書き換える。
+**Interfaces:** `set_version.sh <tag> [<Info.plist>]` は既定で `Resources/Info.plist` の `CFBundleShortVersionString` を書き換え、書き込んだあと `check_tag_version.sh` で照らす。`check_tag_version.sh` は変えない。
+
+- [ ] **Step 1: 失敗するテストを書く** — `test_release_checks.sh` の `expect` を使って足す。`set_version.sh v1.2.4 <plist>` で exit 0 のあと `check_tag_version.sh v1.2.4 <plist>` が exit 0、2回目も同じ、`1.2.4` と `v1.2.4-rc1` で exit 1 と `invalid release tag`、引数なしで exit 2。bump のテストは Task 1 の bump のテストと同じ観点(HEAD へのタグ、コミットなし、タグだけのプッシュ、origin だけのタグ、形に合わないタグ、タグなし、拒否)に書き換える。
 - [ ] **Step 2: 失敗を確かめる** — Run: `bash scripts/tests/test_release_checks.sh`。Expected: FAIL が出て exit 1。
-- [ ] **Step 3: 実装する** — 2つのスクリプトを書き、Info.plist を `0.0.0` にする。`release.yml` の `release` ジョブと `dmg` ジョブの `Check the tag against the app version` を、`scripts/set-version.sh "$TAG_NAME"` を呼ぶ `Set the version from the tag` に置き換える(照合は `set-version.sh` の中で行う)。`dmg` ジョブではビルドの前に来ることを確かめる。AGENTS.md の Releases の節を書き換える。
+- [ ] **Step 3: 実装する** — 2つのスクリプトを書き、Info.plist を `0.0.0` にする。`release.yml` の `release` ジョブと `dmg` ジョブの `Check the tag against the app version` を、`scripts/set_version.sh "$TAG_NAME"` を呼ぶ `Set the version from the tag` に置き換える(照合は `set_version.sh` の中で行う)。`dmg` ジョブではビルドの前に来ることを確かめる。AGENTS.md の Releases の節を書き換える。
 - [ ] **Step 4: テストを通す** — Run: `bash scripts/tests/test_release_checks.sh` と `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer uvx --with pre-commit-uv==4.3.0 pre-commit@4.6.2 run --all-files`。Expected: 成功。
 - [ ] **Step 5: Commit** — `feat: derive the release version from the tag`
 
 ### Task 4: textlint-config-rewse
 
 **Files:**
-- Create: `scripts/set-version.sh`、`scripts/bump-version.sh`、`scripts/tests/test_release_scripts.sh`
+- Create: `scripts/set_version.sh`、`scripts/bump_version.sh`、`scripts/tests/test_release_scripts.sh`
 - Modify: `package.json`(`version` と `release:*`)、`package-lock.json`(`version`)、`.github/workflows/release.yml`、`.github/workflows/test.yml`(テストの実行を足す)、`AGENTS.md`(Releasing の節)
 
-**Interfaces:** `set-version.sh <tag>` は `npm version --no-git-tag-version --allow-same-version "${tag#v}"` で `package.json` と `package-lock.json` を書き換え、`node -p "require('./package.json').version"` で読み戻して照らす。`release:<type>` は `scripts/bump-version.sh <type> --push`。
+**Interfaces:** `set_version.sh <tag>` は `npm version --no-git-tag-version --allow-same-version "${tag#v}"` で `package.json` と `package-lock.json` を書き換え、`node -p "require('./package.json').version"` で読み戻して照らす。`release:<type>` は `scripts/bump-version.sh <type> --push`。
 
 - [ ] **Step 1: 失敗するテストを書く** — `test_release_scripts.sh` を outlook-to-icloud-calendar の `test_release_checks.sh` と同じ `expect` 形式で書く。`set` は作業ディレクトリに `package.json` と `package-lock.json`(`0.0.0`)を置いて、Task 3 の `set` と同じ観点を確かめる。`bump` は Task 1 の bump のテストと同じ観点。
 - [ ] **Step 2: 失敗を確かめる** — Run: `bash scripts/tests/test_release_scripts.sh`。Expected: スクリプトがなく FAIL。
-- [ ] **Step 3: 実装する** — 2つのスクリプトを書き、`npm version 0.0.0 --no-git-tag-version` で版を `0.0.0` にし、`release:*` を差し替える。`release.yml` の `publish` ジョブで、checkout のあと `Publish to npm` の前に `scripts/set-version.sh "$TAG_NAME"` を呼ぶ。依存のインストールは足さない。`test.yml` にテストスクリプトを走らせるステップを足す。AGENTS.md の Releasing を書き換える。
+- [ ] **Step 3: 実装する** — 2つのスクリプトを書き、`npm version 0.0.0 --no-git-tag-version` で版を `0.0.0` にし、`release:*` を差し替える。`release.yml` の `publish` ジョブで、checkout のあと `Publish to npm` の前に `scripts/set_version.sh "$TAG_NAME"` を呼ぶ。依存のインストールは足さない。`test.yml` にテストスクリプトを走らせるステップを足す。AGENTS.md の Releasing を書き換える。
 - [ ] **Step 4: テストを通す** — Run: `bash scripts/tests/test_release_scripts.sh`、`npm test`、`uvx pre-commit run --all-files`。Expected: 成功。
 - [ ] **Step 5: Commit** — `feat: derive the release version from the tag`
 
