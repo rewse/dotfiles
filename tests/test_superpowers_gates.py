@@ -755,6 +755,35 @@ class CodexTest(GatesTestCase):
         self.assertIn("brainstorming/SKILL.md", result.stderr)
         self.assertNotIn("writing-plans", result.stderr)
 
+    def codex_subagent(self, tool="spawn_agent"):
+        return self.codex("pre-subagent", self.patch_payload("do it", tool))
+
+    def codex_prompt(self, text):
+        prompt = {"session_id": SESSION_ID, "cwd": str(self.repo), "prompt": text}
+        return self.codex("user-prompt-submit", prompt)
+
+    def test_codex_cat_sdd_blocks_spawn_agent(self):
+        self.extra_env["REX_BLOCK"] = "block:x"
+        self.assertEqual(self.codex_subagent().returncode, 0)
+        self.read_via_cat("subagent-driven-development")
+        result = self.codex_subagent()
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("rex-subagents/SKILL.md", result.stderr)
+        self.assertEqual(self.codex_subagent("Agent").returncode, 2)
+        self.assertEqual(self.codex_subagent("Bash").returncode, 0)
+        del self.extra_env["REX_BLOCK"]
+        self.assertEqual(self.codex_subagent().returncode, 0)
+
+    def test_codex_dollar_mention_marks(self):
+        self.extra_env["REX_BLOCK"] = "block:x"
+        self.codex_prompt("use $dispatching-parallel-agents.")
+        self.assertEqual(self.codex_subagent().returncode, 2)
+
+    def test_codex_prose_mention_does_not_mark(self):
+        self.extra_env["REX_BLOCK"] = "block:x"
+        self.codex_prompt("use subagent-driven-development")
+        self.assertEqual(self.codex_subagent().returncode, 0)
+
     def test_codex_post_compact_without_ledger_prints_nothing(self):
         result = self.codex(
             "post-compact", {"session_id": SESSION_ID, "cwd": str(self.repo)}
@@ -777,6 +806,7 @@ class CodexTest(GatesTestCase):
         gates = "/home/u/.agents/hooks/superpowers-gates/codex"
         for event, entry_matcher, command in (
             ("PreToolUse", "^apply_patch$", "pre-tool-use"),
+            ("PreToolUse", "^(spawn_agent|Agent)$", "pre-subagent"),
             ("PostToolUse", "^(apply_patch|Bash)$", "post-tool-use"),
             ("UserPromptSubmit", None, "user-prompt-submit"),
             ("PostCompact", None, "post-compact"),
