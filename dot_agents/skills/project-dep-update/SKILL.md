@@ -51,7 +51,7 @@ Execute this step after completing step 4 or 5 for all projects. Every project r
 1. In a project whose branch has no commits (`git log main..HEAD` prints nothing), run `git switch main` and `git branch -D <branch>`, and leave it out of the steps below
 2. Run `git push -u origin HEAD` and `gh pr create --fill` in each remaining project
 3. Wait 1 minute so that the checks are reported, then run `gh pr checks --watch` in each project to wait for them to pass
-4. Pullfrog reviews and merges after the checks pass, which takes several minutes. Run `gh pr view --json state,reviews | cat` in each project every few minutes until each public project's pull request is merged or Pullfrog's review has finished without merging it
+4. Pullfrog reviews every pull request after its checks pass, which takes several minutes, and merges a public project's pull request when it approves. Run `gh pr view --json state,reviews,commits | cat` in each project every few minutes until every pull request is merged or has a Pullfrog review of its latest commit
 5. For each pull request Pullfrog did not merge, read its review and decide how to address each point, following the `receiving-code-review` skill, and present that plan to the user before pushing fixes
 6. List the URLs of the pull requests Pullfrog did not merge and that have no unaddressed feedback, including stock-price-fetcher's, which is private, and ask the user to merge them
 7. Once every pull request is merged, run `git switch main`, `git pull --rebase`, and `git branch -D <branch>` in each project; `-d` refuses because a squash merge leaves the branch's commits unmerged
