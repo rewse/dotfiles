@@ -17,9 +17,9 @@ Every repository allows only squash merges, has Dependabot alerts and Dependabot
 2. Enable Dependabot alerts and Dependabot security updates. Security updates open a pull request as soon as an advisory is published, regardless of the weekly schedule. They also ignore the cooldown, which Dependabot cannot apply to them, so a fix release gets no minimum package age; the Pullfrog review in a public repository, or `dependabot-review` in a private one, is the only check before it merges. The Pullfrog review rejects a version published less than 96 hours earlier unless the pull request body or a collaborator's comment links a vendor notice that explicitly asks users to update to it now.
 3. Install the Pullfrog GitHub App on the repository, and register the Pullfrog Bedrock API key as the Actions secret `AWS_BEARER_TOKEN_BEDROCK` by piping it from `op read` into `gh secret set AWS_BEARER_TOKEN_BEDROCK --repo rewse/<repo>`, so it never reaches the terminal. Add the repository to the `public` or `private` list in `pullfrog/configure.sh` in `rewse/actions`, and add its pre-push hook as `pullfrog/pre-push/<repo>.sh`. The `pullfrog` section of the `rewse/actions` README describes these files.
 4. In a private repository only, register `DEPENDABOT_APP_CLIENT_ID`, `DEPENDABOT_APP_PRIVATE_KEY`, and `BEDROCK_API_KEY` as Dependabot secrets with `gh secret set --app dependabot`, not as Actions secrets, because a workflow that Dependabot starts reads only Dependabot secrets. The client ID and the private key file are in the 1Password item `rewse-dependabot-review`; the Bedrock API key belongs to the IAM user `dependabot-review` that the `rewse/actions` README describes. Pipe them from `op read` so they never reach the terminal. Confirm that the `rewse-dependabot-review` App is installed on the repository. The review fails on every Dependabot pull request until all three secrets exist.
-5. In a public repository, create the branch ruleset `Protect main` (see [Rulesets](#rulesets)).
-6. If the repository has a `release.yml`, create the tag ruleset `Protect release tags` (see [Rulesets](#rulesets)).
-7. Add the files described below: `.github/dependabot.yml`, the workflows, and `.pre-commit-config.yaml`.
+5. Add the files described below: `.github/dependabot.yml`, the workflows, and `.pre-commit-config.yaml`.
+6. Once these files are on the default branch, create the branch ruleset `Protect main` in a public repository (see [Rulesets](#rulesets)), because it rejects direct pushes and the setup commits go straight to the default branch.
+7. If the repository has a `release.yml`, create the tag ruleset `Protect release tags` (see [Rulesets](#rulesets)).
 8. Once `pullfrog.yml` is on the default branch, which makes the repository active in Pullfrog, run `pullfrog/configure.sh <repo>` in `rewse/actions`; the Pullfrog CLI rejects a repository that is not active yet, and until the script runs Pullfrog uses its defaults, which never approve or merge. In a public repository, also turn on Review PRs > Include PRs opened by bots in the Pullfrog console, which the CLI cannot set.
 
 ## Dependabot
@@ -82,10 +82,11 @@ Give every public repository the branch ruleset `Protect main`:
 
 - Target the default branch (`~DEFAULT_BRANCH`).
 - Block force pushes and deletion.
+- Require a pull request before merging, with no required approvals and squash as the only allowed merge method.
 - Require the job names in `test.yml` (`Test`, or each job where they differ, as in `rewse/actions`) and `lint.yml` (`pre-commit`) to pass, with GitHub Actions (app ID 15368) as their source and without requiring the branch to be up to date. A repository without one of these workflows requires only the checks it has.
 - Let only the repository admin role bypass it, and only on pull requests (bypass mode `pull_request`).
 
-The required checks stop a pull request, including a Dependabot one, from being merged while CI fails, and Pullfrog's auto-merge waits for them; without at least one, Pullfrog approves but does not merge. Because a new commit has no check results yet, the required checks reject every direct push to the default branch, which enforces bringing every change in through a pull request; the bypass only lets the admin merge a pull request whose checks fail. Never add the Pullfrog App to the bypass list, because its pushes must stay off the default branch.
+The required checks stop a pull request, including a Dependabot one, from being merged while CI fails, and Pullfrog's auto-merge waits for them; without at least one, Pullfrog approves but does not merge. The pull request rule rejects every direct push to the default branch, including a commit whose checks already passed on another branch, and the bypass only lets the admin merge a pull request whose checks fail or that nobody approved. Never add the Pullfrog App to the bypass list, because its pushes must stay off the default branch.
 
 ### Protect release tags
 
