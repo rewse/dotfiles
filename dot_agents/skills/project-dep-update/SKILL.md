@@ -15,8 +15,8 @@ Update the following projects in `~/git` according to the procedure:
 
 ## 1. git pull
 
-1. Run `git pull --rebase`
-2. Run `git switch -c chore/update-dependencies-YYYY-MM-DD` with today's date
+1. Run `git switch main` and `git pull --rebase`
+2. Run `git switch -c chore/update-dependencies-YYYY-MM-DD` with today's date; if that branch already exists, add a suffix such as `-2`
 
 ## 2. Update OSV-Scanner
 
@@ -49,8 +49,10 @@ Update the following projects in `~/git` according to the procedure:
 Execute this step after completing step 4 or 5 for all projects. Every project runs Pullfrog, so each change goes in through a pull request:
 
 1. Run `git push -u origin HEAD` and `gh pr create --fill` in each project
-2. Run `gh pr checks --watch` in each project to wait for the checks to pass
-3. Run `gh pr view --json state | cat` in each project to confirm that Pullfrog merged the public projects' pull requests; list the URLs of any pull request it did not merge, including stock-price-fetcher's, which is private, and ask the user to merge them
+2. Wait 1 minute so that the checks are reported, then run `gh pr checks --watch` in each project to wait for them to pass
+3. Pullfrog reviews and merges after the checks pass, which takes several minutes. Run `gh pr view --json state,reviews | cat` in each project every few minutes until each public project's pull request is merged or Pullfrog's review has finished without merging it
+4. List the URLs of the pull requests Pullfrog did not merge, including stock-price-fetcher's, which is private, and ask the user to merge them
+5. Once every pull request is merged, run `git switch main`, `git pull --rebase`, and `git branch -D <branch>` in each project; `-d` refuses because a squash merge leaves the branch's commits unmerged
 
 ## Notes
 
