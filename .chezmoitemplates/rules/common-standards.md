@@ -190,7 +190,7 @@ Bring every change in through a pull request in a repository where an automated 
 
 Merge pull requests by squash. Write the title of a pull request you merge as a Conventional Commits subject, because the squash commit takes it as its subject.
 
-In the user's public `rewse/*` repositories on GitHub, Pullfrog merges low-risk pull requests automatically. Ask the user to merge a pull request only when Pullfrog has not merged it, which includes every pull request in a private repository.
+In the user's public `rewse/*` repositories on GitHub, Pullfrog merges low-risk pull requests automatically. After opening a pull request in a repository with an automated reviewer, wait for its review and check whether the pull request was merged. When it was not, read the reviewer's feedback, decide how to address each point, following the `receiving-code-review` skill, and present that plan to the user before pushing fixes. Ask the user to merge a pull request only when the reviewer has no unaddressed feedback and has not merged it, which includes every pull request in a private repository.
 
 ## Project Instruction File Standards
 
