@@ -8,7 +8,7 @@
 
 **Tech Stack:** bash(hook、chezmoi の modify テンプレート)、jq、`/usr/bin/plutil`、Python unittest。
 
-**Spec:** `docs/superpowers/specs/2026-12-20-rex-subagent-gate-design.md`
+**Spec:** `docs/superpowers/archive/specs/2026-12-20-rex-subagent-gate-design.md`
 
 ## Global Constraints
 
