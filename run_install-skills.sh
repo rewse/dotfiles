@@ -140,7 +140,9 @@ unsafe_requirements() {
 
 # Anthropic Skills
 install_skills anthropics/skills \
-  canvas-design doc-coauthoring frontend-design mcp-builder
+  canvas-design doc-coauthoring mcp-builder
+# impeccable covers frontend design work, so remove the overlapping skill.
+remove_skills frontend-design
 
 # AWS AgentCore Web Search. The skill drives the agentcore-websearch CLI, which
 # ansible installs via uv; the gateway URL comes from AGENTCORE_GATEWAY_URL.
@@ -211,6 +213,11 @@ install_skills oharu121/oharu-commands-skills-gems aws-architecture-diagram
 
 # Oracle DB Skills
 install_skills oracle/skills db
+
+# Paul Bakaus Impeccable. The design hook and subagents that
+# `npx impeccable install` adds are left out; the skill runs its engine through
+# scripts/impeccable, which downloads it into ~/.impeccable/bin on first use.
+install_skills pbakaus/impeccable impeccable
 
 # GnuCash database access, shared with the statement importer in the same repository
 install_skills rewse/gnucash-import-agent gnucash
