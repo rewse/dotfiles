@@ -47,6 +47,14 @@ Bash and shlex disagree on a few points, which the parsing handles:
 The model can set tool_input.cwd, so that value only resolves relative paths
 and never widens the allowed paths. A payload that is not JSON of the expected
 shape is blocked, and so is a command whose check fails with an error.
+
+This hook guards against mistakes, not against a model that sets out to evade
+it. shlex only approximates bash, so a command written to exploit where the two
+parse differently (here-documents, arithmetic, comments, quoting, a directory
+change through eval, source, or a function) or one that redirects through a
+symlink it creates itself can still write outside the allowed paths. That gap
+is an accepted risk, because reaching it takes a deliberately obfuscated
+command; do not grow the parser to close each such case.
 """
 
 # Kiro's hook environment can resolve python3 to the macOS system Python 3.9,
