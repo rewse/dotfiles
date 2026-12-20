@@ -186,11 +186,11 @@ Keep the status of a GitHub issue current. Set it to In progress when work on th
 
 Follow the repository's `AGENTS.md` where it sets a different rule for branches or merges.
 
-Do work that takes more than one commit on a branch or worktree and bring it in through a pull request; push only a one-commit change straight to the default branch. Create the branch before writing the spec for work that has a spec or plan, and move the work to a branch before pushing when a change that started as one commit needs a second.
+Bring every change in through a pull request in a repository where an automated reviewer such as Pullfrog reviews pull requests, which in the user's `rewse/*` repositories means one with `.github/workflows/pullfrog.yml`, even when the change is one commit. In a repository without one, do work that takes more than one commit on a branch or worktree and bring it in through a pull request, and push a one-commit change straight to the default branch. Create the branch before writing the spec for work that has a spec or plan, and move the work to a branch before pushing when a change that started as one commit needs a second.
 
 Merge pull requests by squash. Write the title of a pull request you merge as a Conventional Commits subject, because the squash commit takes it as its subject.
 
-In the user's `rewse/*` repositories on GitHub, Pullfrog merges low-risk pull requests automatically. Ask the user to merge a pull request only when Pullfrog has not merged it.
+In the user's public `rewse/*` repositories on GitHub, Pullfrog merges low-risk pull requests automatically. After opening a pull request in a repository with an automated reviewer, wait for its review and check whether the pull request was merged. When it was not, read the reviewer's feedback, decide how to address each point, following the `receiving-code-review` skill, and present that plan to the user before pushing fixes. Ask the user to merge a pull request only when the reviewer has no unaddressed feedback and has not merged it, which includes every pull request in a private repository.
 
 ## Project Instruction File Standards
 

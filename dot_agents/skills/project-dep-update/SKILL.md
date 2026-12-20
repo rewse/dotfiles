@@ -1,6 +1,6 @@
 ---
 name: project-dep-update
-description: Update dependencies for the user's personal projects in ~/git, including OSV-Scanner, uv, and npm dependencies, then push the changes and verify GitHub Actions. Use when the user asks to update, refresh, or maintain dependencies across these personal projects or invokes project-dep-update directly.
+description: Update dependencies for the user's personal projects in ~/git, including OSV-Scanner, uv, and npm dependencies, then open pull requests and verify their checks. Use when the user asks to update, refresh, or maintain dependencies across these personal projects or invokes project-dep-update directly.
 ---
 
 # Project Dependency Update
@@ -15,7 +15,8 @@ Update the following projects in `~/git` according to the procedure:
 
 ## 1. git pull
 
-1. Run `git pull --rebase`
+1. Run `git switch main` and `git pull --rebase`
+2. Run `git switch -c chore/update-dependencies-YYYY-MM-DD` with today's date; if that branch already exists, add a suffix such as `-2`
 
 ## 2. Update OSV-Scanner
 
@@ -43,13 +44,17 @@ Update the following projects in `~/git` according to the procedure:
 4. Run tests if available
 5. Commit the changes
 
-## 6. git push
+## 6. Pull requests
 
-Execute this step after completing step 4 or 5 for all projects:
+Execute this step after completing step 4 or 5 for all projects. Every project runs Pullfrog, so each change goes in through a pull request:
 
-1. Run `git push` in all projects to push the changes
-2. Wait 1 minute
-3. Run `gh run list` in all projects to verify GitHub Actions succeeded
+1. In a project whose branch has no commits (`git log main..HEAD` prints nothing), run `git switch main` and `git branch -D <branch>`, and leave it out of the steps below
+2. Run `git push -u origin HEAD` and `gh pr create --fill` in each remaining project
+3. Wait 1 minute so that the checks are reported, then run `gh pr checks --watch` in each project to wait for them to pass
+4. Pullfrog reviews every pull request after its checks pass, which takes several minutes, and merges a public project's pull request when it approves. Run `gh pr view --json state,reviews,commits | cat` in each project every few minutes until every pull request is merged or has a Pullfrog review of its latest commit
+5. For each pull request Pullfrog did not merge, read its review and decide how to address each point, following the `receiving-code-review` skill, and present that plan to the user before pushing fixes
+6. List the URLs of the pull requests Pullfrog did not merge and that have no unaddressed feedback, including stock-price-fetcher's, which is private, and ask the user to merge them
+7. Once every pull request is merged, run `git switch main`, `git pull --rebase`, and `git branch -D <branch>` in each project; `-d` refuses because a squash merge leaves the branch's commits unmerged
 
 ## Notes
 
