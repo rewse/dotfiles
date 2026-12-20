@@ -31,12 +31,14 @@ FAKE_LOGGER = """\
 """
 
 # Answers `gh api` from canned JSON per repository and applies --jq with the
-# real jq, so the script's filter is exercised too. Each repository's default
-# branch is "trunk", whose activity is a fresh push, a branch deletion and a
-# zero SHA that must be skipped, the aged merge, and an older push.
+# real jq, so the script's filter is exercised too. Each repository reports
+# "evil" as its default branch, which the script must ignore. Every branch's
+# activity is a fresh push, a branch deletion and a zero SHA that must be
+# skipped, the aged merge, and an older push, with commits that differ per
+# branch.
 FAKE_GH = """\
 #!{python}
-import datetime, hashlib, json, os, subprocess, sys
+import datetime, hashlib, json, os, subprocess, sys, urllib.parse
 args = sys.argv[1:]
 with open(os.environ["FAKE_CALLS"], "a") as f:
     f.write("\\x1f".join(["gh", *args]) + "\\n")
@@ -54,13 +56,16 @@ if behaviour == "fail":
 now = datetime.datetime.now(datetime.UTC)
 def at(days):
     return (now - datetime.timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+query = urllib.parse.parse_qs(args[1].partition("?")[2])
+ref = query.get("ref", [""])[0]
+branch = ref.removeprefix("refs/heads/")
 def sha(label):
-    return hashlib.sha1(f"{{label}}:{{repo}}".encode()).hexdigest()
+    return hashlib.sha1(f"{{label}}:{{repo}}:{{branch}}".encode()).hexdigest()
 def activity(kind, days, after):
-    return {{"activity_type": kind, "ref": "refs/heads/trunk",
+    return {{"activity_type": kind, "ref": ref,
             "timestamp": at(days), "after": after}}
 if len(parts) == 3:
-    body = {{"default_branch": "trunk"}}
+    body = {{"default_branch": "evil"}}
 elif parts[3] != "activity":
     sys.exit(1)
 elif behaviour == "empty":
@@ -90,8 +95,14 @@ sys.stdout.write(text)
 """
 
 
-def aged_commit(repo: str) -> str:
-    return hashlib.sha1(f"aged:{repo}".encode()).hexdigest()
+# Upstreams whose default branch is not main, as run_install-skills.sh names
+# them.
+EXPLICIT_BRANCHES = {"upstash/context7": "master"}
+
+
+def aged_commit(repo: str, branch: str | None = None) -> str:
+    branch = branch or EXPLICIT_BRANCHES.get(repo, "main")
+    return hashlib.sha1(f"aged:{repo}:{branch}".encode()).hexdigest()
 
 
 @unittest.skipUnless(JQ, "needs jq to evaluate gh --jq filters")
@@ -182,11 +193,74 @@ class InstallSkillsTest(unittest.TestCase):
                 # GitHub records when the branch moved; a commit date is
                 # whatever the publisher wrote.
                 self.assertRegex(endpoint.path, r"^repos/[\w.-]+/[\w.-]+/activity$")
+                repo = endpoint.path.removeprefix("repos/").removesuffix("/activity")
+                branch = EXPLICIT_BRANCHES.get(repo, "main")
                 query = urllib.parse.parse_qs(endpoint.query)
-                self.assertEqual(query["ref"], ["refs/heads/trunk"])
+                self.assertEqual(query["ref"], [f"refs/heads/{branch}"])
                 self.assertEqual(query["per_page"], ["100"])
         self.assertFalse(
             [call for call in calls if call[0] == "gh" and "/commits" in call[2]]
+        )
+
+    def test_ignores_the_upstream_default_branch(self) -> None:
+        # An upstream can make any aged side branch its default, so the branch
+        # comes from the script, never from the repository metadata.
+        result, calls = self.run_script()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(
+            [
+                call
+                for call in calls
+                if call[0] == "gh" and call[2].split("?", 1)[0].count("/") == 2
+            ]
+        )
+        sources = {call[2] for call in self.skill_adds(calls)}
+        self.assertNotIn(
+            f"blader/humanizer#{aged_commit('blader/humanizer', 'evil')}", sources
+        )
+        self.assertIn(
+            f"blader/humanizer#{aged_commit('blader/humanizer', 'main')}", sources
+        )
+        self.assertIn(
+            f"upstash/context7#{aged_commit('upstash/context7', 'master')}", sources
+        )
+
+    def test_explicit_branch_is_honoured(self) -> None:
+        script = INSTALL_SKILLS.read_text().replace(
+            "install_skills blader/humanizer humanizer",
+            "install_skills --branch next blader/humanizer humanizer",
+        )
+        self.assertIn("--branch next blader/humanizer", script)
+        result, calls = self.run_script(script=script)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(
+            [
+                "skills",
+                "add",
+                f"blader/humanizer#{aged_commit('blader/humanizer', 'next')}",
+                "--skill",
+                "humanizer",
+            ],
+            [call[:5] for call in self.skill_adds(calls)],
+        )
+        self.assertIn(
+            "repos/blader/humanizer/activity?ref=refs/heads/next&per_page=100",
+            [call[2] for call in calls if call[0] == "gh"],
+        )
+
+    def test_claude_only_skills_take_an_explicit_branch(self) -> None:
+        self.write_executable("claude", "#!/bin/sh\nexit 0\n")
+        script = INSTALL_SKILLS.read_text().replace(
+            "install_skills_claude_only anthropics/skills pdf",
+            "install_skills_claude_only --branch next anthropics/skills pdf",
+        )
+        self.assertIn("--branch next anthropics/skills", script)
+        _, calls = self.run_script(script=script)
+        source = f"anthropics/skills#{aged_commit('anthropics/skills', 'next')}"
+        self.assertIn(
+            ["skills", "add", source, "--skill", "pdf", "-g", "--agent", "claude-code"]
+            + ["-y"],
+            self.skill_adds(calls),
         )
 
     def test_claude_only_skills_use_the_same_commit(self) -> None:
