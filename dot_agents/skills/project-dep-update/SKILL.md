@@ -1,6 +1,6 @@
 ---
 name: project-dep-update
-description: Update dependencies for the user's personal projects in ~/git, including OSV-Scanner, uv, and npm dependencies, then push the changes and verify GitHub Actions. Use when the user asks to update, refresh, or maintain dependencies across these personal projects or invokes project-dep-update directly.
+description: Update dependencies for the user's personal projects in ~/git, including OSV-Scanner, uv, and npm dependencies, then open pull requests and verify their checks. Use when the user asks to update, refresh, or maintain dependencies across these personal projects or invokes project-dep-update directly.
 ---
 
 # Project Dependency Update
@@ -16,6 +16,7 @@ Update the following projects in `~/git` according to the procedure:
 ## 1. git pull
 
 1. Run `git pull --rebase`
+2. Run `git switch -c chore/update-dependencies-YYYY-MM-DD` with today's date
 
 ## 2. Update OSV-Scanner
 
@@ -43,13 +44,13 @@ Update the following projects in `~/git` according to the procedure:
 4. Run tests if available
 5. Commit the changes
 
-## 6. git push
+## 6. Pull requests
 
-Execute this step after completing step 4 or 5 for all projects:
+Execute this step after completing step 4 or 5 for all projects. Every project runs Pullfrog, so each change goes in through a pull request:
 
-1. Run `git push` in all projects to push the changes
-2. Wait 1 minute
-3. Run `gh run list` in all projects to verify GitHub Actions succeeded
+1. Run `git push -u origin HEAD` and `gh pr create --fill` in each project
+2. Run `gh pr checks --watch` in each project to wait for the checks to pass
+3. Run `gh pr view --json state | cat` in each project to confirm that Pullfrog merged the public projects' pull requests; list the URLs of any pull request it did not merge, including stock-price-fetcher's, which is private, and ask the user to merge them
 
 ## Notes
 
