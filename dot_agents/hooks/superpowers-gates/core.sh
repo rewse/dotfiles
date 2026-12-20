@@ -10,6 +10,11 @@
 # in a session started in such a repository, because a CLI loads project hooks
 # from its own project alone.
 #
+# In a Rex terminal (REX_BLOCK set), the gates also stop the harness's
+# subagent tool once the session has read the part of a superpowers skill
+# that dispatches subagents, so that those subagents run in Rex tabs through
+# the rex-subagents skill instead.
+#
 # Hooks run with a minimal PATH, so this file calls external programs by
 # absolute path and otherwise uses bash builtins.
 
@@ -18,6 +23,10 @@ SG_WINDOW_SECONDS=3600
 SG_SMALL_EDIT_LINES=20
 SG_SESSION_MAX_AGE_DAYS=30
 SG_PROJECT_MARKER=.agents/hooks/superpowers-gates/core.sh
+# A session mark that is never consumed: once set, every later harness
+# subagent call in Rex is redirected to rex-subagents.
+SG_DISPATCH_MARK=dispatch-skill
+SG_SUBAGENT_MESSAGE="In Rex, superpowers subagents run in Rex tabs. Read ~/.agents/skills/rex-subagents/SKILL.md and start this subagent with its dispatch script instead of the harness's subagent tool."
 
 # sg_disabled: succeeds when SUPERPOWERS_GATES=off.
 sg_disabled() {
@@ -115,6 +124,37 @@ sg_note_skill_read() {
         esac
     done
     return 0
+}
+
+# sg_note_dispatch_read <state-dir> <text>: sets the session's dispatch mark
+# when the text shows the part of a superpowers skill that dispatches
+# subagents being read: a skill whose SKILL.md is the dispatch procedure, by
+# path or by name, or the dispatch template of another skill, by path.
+sg_note_dispatch_read() {
+    local name
+    for name in subagent-driven-development dispatching-parallel-agents; do
+        case "$2" in
+            *"$name/SKILL.md"* | "$name" | "superpowers:$name")
+                : > "$1/$SG_DISPATCH_MARK"
+                return 0 ;;
+        esac
+    done
+    case "$2" in
+        *brainstorming/builder-check-prompt.md* | \
+        *requesting-code-review/code-reviewer.md* | \
+        *writing-skills/references/testing-skills-with-subagents.md*)
+            : > "$1/$SG_DISPATCH_MARK" ;;
+    esac
+    return 0
+}
+
+# sg_check_subagent <state-dir>: returns 2 with a message on stdout when the
+# session runs in Rex and has set its dispatch mark; returns 0 otherwise.
+sg_check_subagent() {
+    [ -n "${REX_BLOCK:-}" ] || return 0
+    [ -f "$1/$SG_DISPATCH_MARK" ] || return 0
+    printf '%s' "$SG_SUBAGENT_MESSAGE"
+    return 2
 }
 
 # sg_skill_for_path <relpath>: the skill a file must be written under.

@@ -20,6 +20,12 @@ SETTINGS_TEMPLATE = REPO_ROOT / "dot_claude/modify_settings.json.tmpl"
 
 SESSION_ID = "sess_test"
 SKILLS = ("writing-plans", "brainstorming", "subagent-driven-development")
+DISPATCH_FILES = (
+    "dispatching-parallel-agents/SKILL.md",
+    "brainstorming/builder-check-prompt.md",
+    "requesting-code-review/code-reviewer.md",
+    "writing-skills/references/testing-skills-with-subagents.md",
+)
 PLAN = "docs/superpowers/plans/x.md"
 LEDGER = ".superpowers/sdd/p/progress.md"
 GATES = "/home/u/.agents/hooks/superpowers-gates/claude"
@@ -56,6 +62,10 @@ class GatesTestCase(unittest.TestCase):
             doc = self.home / ".agents/skills" / skill / "SKILL.md"
             doc.parent.mkdir(parents=True)
             doc.write_text(f"# {skill}\n")
+        for relpath in DISPATCH_FILES:
+            doc = self.home / ".agents/skills" / relpath
+            doc.parent.mkdir(parents=True, exist_ok=True)
+            doc.write_text("# dispatch\n")
         (self.home / ".claude/skills").mkdir(parents=True)
         (self.home / ".claude/skills/writing-plans").symlink_to(
             "../../.agents/skills/writing-plans"
@@ -129,6 +139,11 @@ class GatesTestCase(unittest.TestCase):
 
     def read_skill(self, skill="writing-plans"):
         return self.read(self.home / ".agents/skills" / skill / "SKILL.md")
+
+    def subagent(self, tool="Agent", session=SESSION_ID):
+        payload = self.payload(tool, {"prompt": "do it"})
+        payload["session_id"] = session
+        return self.run_hook("pre-subagent", payload)
 
     def state_dir(self):
         return self.home / ".local/state/superpowers-gates/claude" / SESSION_ID
@@ -441,6 +456,106 @@ class SocketStdinTest(unittest.TestCase):
                 self.assertEqual((result.returncode, result.stderr), (0, ""))
 
 
+class SubagentGateTest(GatesTestCase):
+    def setUp(self):
+        super().setUp()
+        self.extra_env["REX_BLOCK"] = "block:x"
+
+    def prompt(self, text):
+        return self.run_hook(
+            "user-prompt-submit",
+            {"session_id": SESSION_ID, "cwd": str(self.repo), "prompt": text},
+        )
+
+    def skill_tool(self, skill):
+        return self.run_hook(
+            "post-tool-use", self.payload("Skill", {"skill": skill})
+        )
+
+    def reset(self):
+        shutil.rmtree(self.home / ".local", ignore_errors=True)
+
+    def test_sdd_read_blocks_agent_in_rex(self):
+        self.read_skill("subagent-driven-development")
+        result = self.subagent()
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("~/.agents/skills/rex-subagents/SKILL.md", result.stderr)
+        self.assertIn("dispatch script", result.stderr)
+
+    def test_task_tool_is_blocked_too(self):
+        self.read_skill("subagent-driven-development")
+        self.assertEqual(self.subagent("Task").returncode, 2)
+
+    def test_no_rex_block_allows(self):
+        self.read_skill("subagent-driven-development")
+        del self.extra_env["REX_BLOCK"]
+        self.assertEqual(self.subagent().returncode, 0)
+        self.extra_env["REX_BLOCK"] = ""
+        self.assertEqual(self.subagent().returncode, 0)
+
+    def test_brainstorming_skill_alone_allows(self):
+        self.read_skill("brainstorming")
+        self.assertEqual(self.subagent().returncode, 0)
+        self.read(self.home / ".agents/skills/brainstorming/builder-check-prompt.md")
+        self.assertEqual(self.subagent().returncode, 2)
+
+    def test_code_reviewer_and_testing_reference_mark(self):
+        for relpath in DISPATCH_FILES:
+            with self.subTest(relpath=relpath):
+                self.reset()
+                self.assertEqual(self.subagent().returncode, 0)
+                self.read(self.home / ".agents/skills" / relpath)
+                self.assertEqual(self.subagent().returncode, 2)
+
+    def test_skill_tool_and_slash_command_mark(self):
+        for mark in (
+            lambda: self.skill_tool("subagent-driven-development"),
+            lambda: self.skill_tool("superpowers:dispatching-parallel-agents"),
+            lambda: self.prompt("/superpowers:dispatching-parallel-agents"),
+            lambda: self.prompt("/subagent-driven-development plan.md"),
+        ):
+            self.reset()
+            mark()
+            self.assertEqual(self.subagent().returncode, 2)
+        for mark in (
+            lambda: self.skill_tool("brainstorming"),
+            lambda: self.prompt("/brainstorming"),
+            lambda: self.prompt("use subagent-driven-development"),
+        ):
+            self.reset()
+            mark()
+            self.assertEqual(self.subagent().returncode, 0)
+
+    def test_disabled_by_env_allows(self):
+        self.read_skill("subagent-driven-development")
+        self.extra_env["SUPERPOWERS_GATES"] = "off"
+        self.assertEqual(self.subagent().returncode, 0)
+
+    def test_block_does_not_clear_mark(self):
+        self.read_skill("subagent-driven-development")
+        self.assertEqual(self.subagent().returncode, 2)
+        self.assertEqual(self.subagent().returncode, 2)
+
+    def test_subagent_mark_survives_gated_write(self):
+        self.read_skill("subagent-driven-development")
+        self.assertEqual(self.write(LEDGER).returncode, 0)
+        self.assertEqual(self.subagent().returncode, 2)
+
+    def test_subagent_mark_is_per_session(self):
+        self.read_skill("subagent-driven-development")
+        self.assertEqual(self.subagent(session="other").returncode, 0)
+
+    def test_other_tools_pass(self):
+        self.read_skill("subagent-driven-development")
+        self.assertEqual(self.subagent("Bash").returncode, 0)
+
+    def test_pre_subagent_malformed_input_allows(self):
+        self.read_skill("subagent-driven-development")
+        for data in ("not json", ""):
+            result = self.run_hook("pre-subagent", data)
+            self.assertEqual(result.returncode, 0, data)
+
+
 class SettingsTemplateTest(unittest.TestCase):
     def render(self, stdin: str) -> str:
         script = SETTINGS_TEMPLATE.read_text().replace(
@@ -470,6 +585,13 @@ class SettingsTemplateTest(unittest.TestCase):
             if matcher:
                 entry = {"matcher": matcher, **entry}
             self.assertIn(entry, hooks[event])
+        self.assertIn(
+            {
+                "matcher": "Agent|Task",
+                "hooks": [{"type": "command", "command": f"{GATES} pre-subagent"}],
+            },
+            hooks["PreToolUse"],
+        )
 
     def test_settings_template_is_idempotent(self):
         first = self.render("{}")
@@ -488,6 +610,13 @@ class SettingsTemplateTest(unittest.TestCase):
         removed = json.loads(first)
         del removed["hooks"]["UserPromptSubmit"]
         self.assertIn(f"{GATES} user-prompt-submit", self.render(json.dumps(removed)))
+        removed = json.loads(first)
+        removed["hooks"]["PreToolUse"] = [
+            e
+            for e in removed["hooks"]["PreToolUse"]
+            if e["hooks"][0]["command"] != f"{GATES} pre-subagent"
+        ]
+        self.assertIn(f"{GATES} pre-subagent", self.render(json.dumps(removed)))
 
 
 class CodexTest(GatesTestCase):
