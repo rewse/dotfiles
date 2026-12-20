@@ -24,26 +24,29 @@ record_failure() {
   failures=$((failures + 1))
 }
 
-# Third-party skills install from the commit that the default branch pointed
-# at COOLDOWN_DAYS ago, matching npm's min-release-age and uv's exclude-newer,
-# so a bad upstream push has time to be noticed and reverted before it reaches
-# this machine.
+# Third-party skills install from the commit that a branch named in this
+# script pointed at COOLDOWN_DAYS ago, matching npm's min-release-age and uv's
+# exclude-newer, so a bad upstream push has time to be noticed and reverted
+# before it reaches this machine. The branch is main unless a call passes
+# --branch. It never comes from the upstream's default branch, because an
+# upstream could push to a side branch, wait out the cooldown, and then make
+# that branch the default.
 COOLDOWN_DAYS=4
 cooldown_epoch=$(($(date +%s) - COOLDOWN_DAYS * 86400))
 # GNU date reads -d @EPOCH; BSD date reads -r EPOCH, which GNU takes as a file.
 COOLDOWN_UNTIL="$(date -u -d "@$cooldown_epoch" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null ||
   date -u -r "$cooldown_epoch" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null)"
 
-# Prints the `skills add` source for a repository: OWNER/REPO#COMMIT past the
-# cooldown, or OWNER/REPO for this account's own repositories, which track
-# their default branch. Fails when GitHub returns no such commit.
+# Prints the `skills add` source for OWNER/REPO on BRANCH: OWNER/REPO#COMMIT
+# past the cooldown, or OWNER/REPO for this account's own repositories, which
+# track their default branch. Fails when GitHub returns no such commit.
 #
 # The commit comes from the repository activity, which records when GitHub
 # moved the branch by a push or a merge, rather than from commit dates, which
 # the publisher writes and can backdate. Only the newest 100 activities are
 # read, so a branch that moved more often than that within the cooldown fails.
 skill_source() {
-  local repo="$1" branch commit
+  local repo="$1" branch="$2" commit
   case "$repo" in
     rewse/*)
       echo "$repo"
@@ -51,8 +54,6 @@ skill_source() {
       ;;
   esac
   [ -n "$COOLDOWN_UNTIL" ] || return 1
-  branch="$(gh api "repos/$repo" --jq '.default_branch // empty' < /dev/null)" || return 1
-  [ -n "$branch" ] || return 1
   # The timestamps share the cutoff's format, so they compare as strings. An
   # activity that left the branch at no commit, such as a deletion, is skipped.
   commit="$(gh api "repos/$repo/activity?ref=refs/heads/$branch&per_page=100" \
@@ -71,10 +72,16 @@ warn_kept() {
   echo "Warning: kept the installed $1 skills; no commit at least $COOLDOWN_DAYS days old resolved" >&2
 }
 
+# Usage: install_skills [--branch BRANCH] OWNER/REPO SKILL...
 install_skills() {
-  local repo="$1" src
+  local branch=main repo src
+  if [ "$1" = --branch ]; then
+    branch="$2"
+    shift 2
+  fi
+  repo="$1"
   shift
-  if ! src="$(skill_source "$repo")"; then
+  if ! src="$(skill_source "$repo" "$branch")"; then
     warn_kept "$repo"
     return 0
   fi
@@ -85,11 +92,17 @@ install_skills() {
   done
 }
 
+# Usage: install_skills_claude_only [--branch BRANCH] OWNER/REPO SKILL...
 install_skills_claude_only() {
-  local repo="$1" src
+  local branch=main repo src
+  if [ "$1" = --branch ]; then
+    branch="$2"
+    shift 2
+  fi
+  repo="$1"
   shift
   "$has_claude" || return 0
-  if ! src="$(skill_source "$repo")"; then
+  if ! src="$(skill_source "$repo" "$branch")"; then
     warn_kept "$repo"
     return 0
   fi
@@ -212,7 +225,7 @@ install_skills tavily-ai/skills \
 remove_skills tavily-cli tavily-crawl tavily-extract tavily-map
 
 # Upstash Context7
-install_skills upstash/context7 find-docs
+install_skills --branch master upstash/context7 find-docs
 
 # Vercel Labs
 install_skills vercel-labs/agent-browser agent-browser
