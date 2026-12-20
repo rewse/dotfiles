@@ -60,7 +60,9 @@ repo_relative() {
 
 case "$event" in
     pre-subagent)
-        case "$tool" in spawn_agent | Agent) ;; *) exit 0 ;; esac
+        # Multi-agent v2 namespaces the tool, so it reaches hooks as
+        # <namespace>spawn_agent (collaborationspawn_agent by default).
+        case "$tool" in Agent | *spawn_agent) ;; *) exit 0 ;; esac
         state=$(sg_state_dir codex "$session_id") || exit 0
         rc=0
         message=$(sg_check_subagent "$state") || rc=$?
@@ -118,16 +120,19 @@ case "$event" in
         state=$(sg_state_dir codex "$session_id") || exit 0
         set -f
         for word in $prompt; do
-            # Only an explicit $skill mention sets the dispatch mark, which
-            # lasts for the rest of the session.
-            explicit=
-            case "$word" in \$*) explicit=1 ;; esac
             word=${word#\$}
             word=${word%[.,;:!?\)]}
             sg_note_skill_read "$state" "$word"
-            [ -z "$explicit" ] || sg_note_dispatch_read "$state" "$word"
         done
         set +f
+        # Only an explicit $skill mention sets the dispatch mark, which lasts
+        # for the rest of the session. Codex finds one anywhere in the text,
+        # including inside punctuation and [$skill](path) links.
+        rest=$prompt
+        while [[ $rest =~ \$([A-Za-z0-9_:-]+) ]]; do
+            sg_note_dispatch_read "$state" "${BASH_REMATCH[1]}"
+            rest=${rest#*"${BASH_REMATCH[0]}"}
+        done
         ;;
     post-compact)
         state=$(sg_state_dir codex "$session_id") || exit 0

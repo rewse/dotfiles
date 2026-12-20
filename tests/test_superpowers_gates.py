@@ -768,19 +768,35 @@ class CodexTest(GatesTestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("rex-subagents/SKILL.md", result.stderr)
         self.assertEqual(self.codex_subagent("Agent").returncode, 2)
+        self.assertEqual(self.codex_subagent("collaborationspawn_agent").returncode, 2)
+        self.assertEqual(self.codex_subagent("teamspawn_agent").returncode, 2)
+        self.assertEqual(self.codex_subagent("spawn_agent_status").returncode, 0)
         self.assertEqual(self.codex_subagent("Bash").returncode, 0)
         del self.extra_env["REX_BLOCK"]
         self.assertEqual(self.codex_subagent().returncode, 0)
 
     def test_codex_dollar_mention_marks(self):
         self.extra_env["REX_BLOCK"] = "block:x"
-        self.codex_prompt("use $dispatching-parallel-agents.")
-        self.assertEqual(self.codex_subagent().returncode, 2)
+        for text in (
+            "use $dispatching-parallel-agents.",
+            "Investigate the failures ($dispatching-parallel-agents).",
+            "run [$subagent-driven-development](/p/SKILL.md) now",
+            "run $superpowers:subagent-driven-development",
+        ):
+            shutil.rmtree(self.home / ".local", ignore_errors=True)
+            self.codex_prompt(text)
+            self.assertEqual(self.codex_subagent().returncode, 2, text)
 
     def test_codex_prose_mention_does_not_mark(self):
         self.extra_env["REX_BLOCK"] = "block:x"
-        self.codex_prompt("use subagent-driven-development")
-        self.assertEqual(self.codex_subagent().returncode, 0)
+        for text in (
+            "use subagent-driven-development",
+            "see ~/.agents/skills/subagent-driven-development/",
+            "use $subagent-driven-development-extra",
+        ):
+            shutil.rmtree(self.home / ".local", ignore_errors=True)
+            self.codex_prompt(text)
+            self.assertEqual(self.codex_subagent().returncode, 0, text)
 
     def test_codex_post_compact_without_ledger_prints_nothing(self):
         result = self.codex(
@@ -804,7 +820,7 @@ class CodexTest(GatesTestCase):
         gates = "/home/u/.agents/hooks/superpowers-gates/codex"
         for event, entry_matcher, command in (
             ("PreToolUse", "^apply_patch$", "pre-tool-use"),
-            ("PreToolUse", "^(spawn_agent|Agent)$", "pre-subagent"),
+            ("PreToolUse", "^(Agent|.*spawn_agent)$", "pre-subagent"),
             ("PostToolUse", "^(apply_patch|Bash)$", "post-tool-use"),
             ("UserPromptSubmit", None, "user-prompt-submit"),
             ("PostCompact", None, "post-compact"),
