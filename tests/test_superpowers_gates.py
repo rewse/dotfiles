@@ -468,9 +468,7 @@ class SubagentGateTest(GatesTestCase):
         )
 
     def skill_tool(self, skill):
-        return self.run_hook(
-            "post-tool-use", self.payload("Skill", {"skill": skill})
-        )
+        return self.run_hook("post-tool-use", self.payload("Skill", {"skill": skill}))
 
     def reset(self):
         shutil.rmtree(self.home / ".local", ignore_errors=True)
@@ -866,14 +864,57 @@ class KiroTest(GatesTestCase):
         result = self.kiro_write("fs_append", text="a\nb\nc")
         self.assertEqual(result.returncode, 2)
 
+    def kiro_subagent(self, tool="invoke_sub_agent"):
+        return self.kiro("pre-subagent", tool, {"name": "main", "prompt": "do it"})
+
+    def test_kiro_disclose_context_sdd_blocks_invoke_sub_agent(self):
+        self.extra_env["REX_BLOCK"] = "block:x"
+        self.assertEqual(self.kiro_subagent().returncode, 0)
+        self.kiro(
+            "post-tool-use",
+            "disclose_context",
+            {"name": "subagent-driven-development"},
+        )
+        result = self.kiro_subagent()
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("rex-subagents/SKILL.md", result.stderr)
+        self.assertEqual(self.kiro_subagent("use_subagent").returncode, 2)
+
+    def test_kiro_disclose_context_counts_as_skill_read(self):
+        self.assertEqual(self.kiro_write().returncode, 2)
+        self.kiro("post-tool-use", "disclose_context", {"name": "writing-plans"})
+        self.assertEqual(self.kiro_write().returncode, 0)
+
+    def test_kiro_read_builder_check_marks(self):
+        self.extra_env["REX_BLOCK"] = "block:x"
+        skills = self.home / ".agents/skills/brainstorming"
+        self.kiro("post-tool-use", "read_file", {"path": str(skills / "SKILL.md")})
+        self.assertEqual(self.kiro_subagent().returncode, 0)
+        self.kiro(
+            "post-tool-use",
+            "read_file",
+            {"path": str(skills / "builder-check-prompt.md")},
+        )
+        self.assertEqual(self.kiro_subagent().returncode, 2)
+
+    def test_kiro_dedicated_subagent_tool_passes(self):
+        self.extra_env["REX_BLOCK"] = "block:x"
+        self.kiro(
+            "post-tool-use",
+            "disclose_context",
+            {"name": "subagent-driven-development"},
+        )
+        self.assertEqual(self.kiro_subagent("subagent_semantic_reviewer").returncode, 0)
+
     def test_kiro_hooks_file_is_valid(self):
         config = json.loads(
             KIRO_TEMPLATE.read_text().replace("{{ .chezmoi.homeDir }}", "/home/u")
         )
         self.assertEqual(config["version"], "v1")
-        by_trigger = {h["trigger"]: h for h in config["hooks"]}
+        by_name = {h["name"]: h for h in config["hooks"]}
         self.assertEqual(
-            set(by_trigger), {"PreToolUse", "PostToolUse", "UserPromptSubmit"}
+            {h["trigger"] for h in config["hooks"]},
+            {"PreToolUse", "PostToolUse", "UserPromptSubmit"},
         )
         for hook in config["hooks"]:
             matcher = hook.get("matcher")
@@ -886,9 +927,20 @@ class KiroTest(GatesTestCase):
                 )
             )
         self.assertEqual(
-            by_trigger["PreToolUse"]["matcher"], "^(fs_write|fs_append|str_replace)$"
+            by_name["superpowers-gates-pre-tool-use"]["matcher"],
+            "^(fs_write|fs_append|str_replace)$",
         )
-        self.assertEqual(by_trigger["PostToolUse"]["matcher"], "^read_file$")
+        pre_subagent = by_name["superpowers-gates-pre-subagent"]
+        self.assertEqual(pre_subagent["trigger"], "PreToolUse")
+        self.assertEqual(pre_subagent["matcher"], "^(invoke_sub_agent|use_subagent)$")
+        self.assertEqual(
+            pre_subagent["action"]["command"],
+            "/home/u/.agents/hooks/superpowers-gates/kiro pre-subagent",
+        )
+        self.assertEqual(
+            by_name["superpowers-gates-post-tool-use"]["matcher"],
+            "^(read_file|disclose_context)$",
+        )
 
 
 if __name__ == "__main__":

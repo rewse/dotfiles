@@ -39,7 +39,7 @@ When a subagent running Claude Fable or GPT Astra fails with a rate limit error,
 
 ### Subagents in Rex
 
-When running inside a Rex terminal, where `REX_BLOCK` is set, dispatch, wait on, and resume every subagent that a superpowers skill asks for through the `rex-subagents` skill instead of the harness's subagent tool. Subagents that no superpowers skill asks for, such as codebase exploration, still use the harness's subagent tool.
+When running inside a Rex terminal, where `REX_BLOCK` is set, dispatch, wait on, and resume every subagent that a superpowers skill asks for through the `rex-subagents` skill instead of the harness's subagent tool. Once a session has read a superpowers skill's dispatch template or a skill whose procedure is dispatching, such as subagent-driven-development, start every later subagent that would use the harness's general-purpose subagent tool, codebase exploration included, through `rex-subagents` as well; the superpowers gates hook blocks the harness tool from then on. Earlier exploration subagents and dedicated subagent tools, such as Kiro's `subagent_*` reviewers, still use the harness.
 
 ### Unexpected Changes
 

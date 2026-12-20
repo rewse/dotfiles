@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # Kiro CLI (V3 engine) hook entry point:
-# kiro <pre-tool-use|post-tool-use|user-prompt-submit>
+# kiro <pre-tool-use|pre-subagent|post-tool-use|user-prompt-submit>
 # Reads the hook JSON on stdin. Any failure allows the action. Kiro does not
 # show PostToolUse output to the model, so a block carries the post-write
 # reminder in its message.
@@ -49,6 +49,16 @@ resolve_write() {
 }
 
 case "$event" in
+    pre-subagent)
+        case "$tool" in invoke_sub_agent | use_subagent) ;; *) exit 0 ;; esac
+        state=$(sg_state_dir kiro "$session_id") || exit 0
+        rc=0
+        message=$(sg_check_subagent "$state") || rc=$?
+        if [ "$rc" -eq 2 ]; then
+            printf '%s\n' "$message" >&2
+            exit 2
+        fi
+        ;;
     pre-tool-use)
         case "$tool" in
             fs_write | fs_append | str_replace)
@@ -65,11 +75,15 @@ case "$event" in
         esac
         ;;
     post-tool-use)
-        if [ "$tool" = read_file ]; then
-            text=$(sg_json_get "$input" tool_input.path) || exit 0
-            state=$(sg_state_dir kiro "$session_id") || exit 0
-            sg_note_skill_read "$state" "$text"
-        fi
+        case "$tool" in
+            read_file) text=$(sg_json_get "$input" tool_input.path) || exit 0 ;;
+            # load_resource reaches hooks as disclose_context with the skill name.
+            disclose_context) text=$(sg_json_get "$input" tool_input.name) || exit 0 ;;
+            *) exit 0 ;;
+        esac
+        state=$(sg_state_dir kiro "$session_id") || exit 0
+        sg_note_skill_read "$state" "$text"
+        sg_note_dispatch_read "$state" "$text"
         ;;
     user-prompt-submit)
         prompt=$(sg_json_get "$input" prompt) || exit 0
