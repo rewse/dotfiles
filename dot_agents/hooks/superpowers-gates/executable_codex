@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # Codex hook entry point:
-# codex <pre-tool-use|post-tool-use|user-prompt-submit|post-compact>
+# codex <pre-tool-use|pre-subagent|post-tool-use|user-prompt-submit|post-compact>
 # Reads the hook JSON on stdin. Any failure allows the action.
 
 # shellcheck source=/dev/null
@@ -59,6 +59,18 @@ repo_relative() {
 }
 
 case "$event" in
+    pre-subagent)
+        # Multi-agent v2 namespaces the tool, so it reaches hooks as
+        # <namespace>spawn_agent (collaborationspawn_agent by default).
+        case "$tool" in Agent | *spawn_agent) ;; *) exit 0 ;; esac
+        state=$(sg_state_dir codex "$session_id") || exit 0
+        rc=0
+        message=$(sg_check_subagent "$state") || rc=$?
+        if [ "$rc" -eq 2 ]; then
+            printf '%s\n' "$message" >&2
+            exit 2
+        fi
+        ;;
     pre-tool-use)
         [ "$tool" = apply_patch ] || exit 0
         patch=$(sg_json_get "$input" tool_input.command) || exit 0
@@ -85,6 +97,7 @@ case "$event" in
                 text=$(sg_json_get "$input" tool_input.command) || exit 0
                 state=$(sg_state_dir codex "$session_id") || exit 0
                 sg_note_skill_read "$state" "$text"
+                sg_note_dispatch_read "$state" "$text"
                 ;;
             apply_patch)
                 patch=$(sg_json_get "$input" tool_input.command) || exit 0
@@ -112,6 +125,14 @@ case "$event" in
             sg_note_skill_read "$state" "$word"
         done
         set +f
+        # Only an explicit $skill mention sets the dispatch mark, which lasts
+        # for the rest of the session. Codex finds one anywhere in the text,
+        # including inside punctuation and [$skill](path) links.
+        rest=$prompt
+        while [[ $rest =~ \$([A-Za-z0-9_:-]+) ]]; do
+            sg_note_dispatch_read "$state" "${BASH_REMATCH[1]}"
+            rest=${rest#*"${BASH_REMATCH[0]}"}
+        done
         ;;
     post-compact)
         state=$(sg_state_dir codex "$session_id") || exit 0

@@ -11,9 +11,18 @@
       }
     },
     {
+      "name": "superpowers-gates-pre-subagent",
+      "trigger": "PreToolUse",
+      "matcher": "^(invoke_sub_agent|use_subagent)$",
+      "action": {
+        "type": "command",
+        "command": "{{ .chezmoi.homeDir }}/.agents/hooks/superpowers-gates/kiro pre-subagent"
+      }
+    },
+    {
       "name": "superpowers-gates-post-tool-use",
       "trigger": "PostToolUse",
-      "matcher": "^read_file$",
+      "matcher": "^(read_file|disclose_context)$",
       "action": {
         "type": "command",
         "command": "{{ .chezmoi.homeDir }}/.agents/hooks/superpowers-gates/kiro post-tool-use"
