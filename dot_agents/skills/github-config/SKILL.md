@@ -83,9 +83,9 @@ Give every public repository the branch ruleset `Protect main`:
 - Target the default branch (`~DEFAULT_BRANCH`).
 - Block force pushes and deletion.
 - Require the job names in `test.yml` (`Test`, or each job where they differ, as in `rewse/actions`) and `lint.yml` (`pre-commit`) to pass, with GitHub Actions (app ID 15368) as their source and without requiring the branch to be up to date. A repository without one of these workflows requires only the checks it has.
-- Let only the repository admin role bypass it, always.
+- Let only the repository admin role bypass it, and only on pull requests (bypass mode `pull_request`).
 
-The required checks stop a pull request, including a Dependabot one, from being merged while CI fails, and Pullfrog's auto-merge waits for them; without at least one, Pullfrog approves but does not merge. The bypass keeps direct pushes of one-commit changes working, since a new commit has no check results yet. Never add the Pullfrog App to the bypass list, because its pushes must stay off the default branch.
+The required checks stop a pull request, including a Dependabot one, from being merged while CI fails, and Pullfrog's auto-merge waits for them; without at least one, Pullfrog approves but does not merge. Because a new commit has no check results yet, the required checks reject every direct push to the default branch, which enforces bringing every change in through a pull request; the bypass only lets the admin merge a pull request whose checks fail. Never add the Pullfrog App to the bypass list, because its pushes must stay off the default branch.
 
 ### Protect release tags
 
