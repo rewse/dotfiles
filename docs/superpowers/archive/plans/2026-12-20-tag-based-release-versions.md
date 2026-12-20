@@ -8,7 +8,7 @@
 
 **Tech Stack:** bash、GitHub Actions、hatchling(Python)、npm、Info.plist。
 
-**Spec:** `docs/superpowers/specs/2026-12-20-tag-based-release-versions-design.md`(dotfiles)
+**Spec:** `docs/superpowers/archive/specs/2026-12-20-tag-based-release-versions-design.md`(dotfiles)
 
 ## Global Constraints
 
