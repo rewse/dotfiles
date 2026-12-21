@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import pathlib
 import shutil
 import subprocess
@@ -300,6 +301,26 @@ class InstallSkillsTest(unittest.TestCase):
         self.assertFalse([s for s in sources if s.startswith("hugohe3/")])
         self.assertFalse([call for call in calls if call[0] == "uv"])
         self.assertFalse(data.exists())
+
+    def test_installed_ppt_master_is_uninstalled(self) -> None:
+        self.write_executable(
+            "skills",
+            FAKE_LOGGER
+            + 'if [ "$1" = list ]; then echo \'[{"name": "ppt-master"}]\'; fi\n',
+        )
+        result, calls = self.run_script()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(["skills", "remove", "-g", "-y", "ppt-master"], calls)
+
+    @unittest.skipIf(os.geteuid() == 0, "root deletes read-only directories")
+    def test_failing_to_delete_the_ppt_master_venv_is_a_failure(self) -> None:
+        venv = self.home / ".local/share/ppt-master/venv"
+        (venv / "lib").mkdir(parents=True)
+        venv.chmod(0o500)
+        self.addCleanup(venv.chmod, 0o700)
+        result, _ = self.run_script()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("ppt-master virtual environment", result.stderr)
 
 
 if __name__ == "__main__":

@@ -143,7 +143,8 @@ install_skills aws-samples/sample-agentcore-websearch-agent-skill agentcore-webs
 # hugohe3 PPT Master is no longer used. Remove the skill and the uv venv
 # that held its Python dependencies on hosts that still have them.
 remove_skills ppt-master
-rm -rf "${XDG_DATA_HOME:-$HOME/.local/share}/ppt-master"
+rm -rf "${XDG_DATA_HOME:-$HOME/.local/share}/ppt-master" ||
+  record_failure "delete the ppt-master virtual environment"
 
 install_skills_claude_only anthropics/skills pdf
 
