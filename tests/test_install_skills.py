@@ -14,15 +14,6 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 INSTALL_SKILLS = REPO_ROOT / "run_install-skills.sh"
 JQ = shutil.which("jq")
 
-CLEAN_REQUIREMENTS = """\
-# Install / see https://pip.pypa.io/ for details
-PyYAML>=6.0
-python-pptx>=0.6.21  # docs at https://python-pptx.readthedocs.io
-numpy>=1.20.0; python_version >= "3.9"
-#   pip install rapidocr onnxruntime
-# rapidocr>=3.0
-"""
-
 # Writes each call as one line of unit-separated fields, the command name first.
 FAKE_LOGGER = """\
 #!/bin/sh
@@ -111,9 +102,6 @@ class InstallSkillsTest(unittest.TestCase):
         self.tmp = pathlib.Path(tempfile.mkdtemp(dir="/var/tmp")).resolve()
         self.addCleanup(shutil.rmtree, self.tmp)
         self.home = self.tmp / "home"
-        self.requirements = self.home / ".agents/skills/ppt-master/requirements.txt"
-        self.requirements.parent.mkdir(parents=True)
-        self.requirements.write_text(CLEAN_REQUIREMENTS)
         self.bin = self.tmp / "bin"
         self.bin.mkdir()
         self.calls = self.tmp / "calls"
@@ -157,10 +145,6 @@ class InstallSkillsTest(unittest.TestCase):
     @staticmethod
     def skill_adds(calls: list[list[str]]) -> list[list[str]]:
         return [call for call in calls if call[:2] == ["skills", "add"]]
-
-    @staticmethod
-    def pip_installs(calls: list[list[str]]) -> list[list[str]]:
-        return [call for call in calls if call[:3] == ["uv", "pip", "install"]]
 
     def test_third_party_skills_install_from_a_commit_past_the_cooldown(
         self,
@@ -307,40 +291,15 @@ class InstallSkillsTest(unittest.TestCase):
                     f"obra/superpowers#{aged_commit('obra/superpowers')}", sources
                 )
 
-    def test_ppt_master_requirements_install_wheels_only(self) -> None:
+    def test_ppt_master_and_its_venv_are_removed(self) -> None:
+        data = self.home / ".local/share/ppt-master"
+        (data / "venv/bin").mkdir(parents=True)
         result, calls = self.run_script()
         self.assertEqual(result.returncode, 0, result.stderr)
-        (install,) = self.pip_installs(calls)
-        self.assertIn("--no-build", install)
-        self.assertEqual(install[-2:], ["-r", str(self.requirements)])
-
-    def test_ppt_master_requirements_must_name_packages_only(self) -> None:
-        unsafe = [
-            "--index-url https://a.example/simple",
-            "  --extra-index-url=https://b.example/simple",
-            "-i https://c.example/simple",
-            "-r other.txt",
-            "-c constraints.txt",
-            "-e .",
-            "foo>=1 --find-links wheels",
-            "foo @ https://d.example/foo-1.0-py3-none-any.whl",
-            "foo@file:///tmp/foo",
-            "git+https://github.com/o/r",
-            # pip joins a continued line, so the option still applies to foo.
-            "--extra-index-url=https://e.example/simple",
-        ]
-        self.requirements.write_text(
-            CLEAN_REQUIREMENTS + "\n".join(unsafe[:-1]) + "\nfoo \\\n" + unsafe[-1]
-        )
-        result, calls = self.run_script()
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("ppt-master requirements", result.stderr)
-        self.assertFalse(self.pip_installs(calls))
-        # grep -n reports each offending line as NUMBER:LINE.
-        reported = [line.partition(":")[2] for line in result.stderr.splitlines()]
-        for line in unsafe:
-            with self.subTest(line=line):
-                self.assertIn(line, reported)
+        sources = [call[2] for call in self.skill_adds(calls)]
+        self.assertFalse([s for s in sources if s.startswith("hugohe3/")])
+        self.assertFalse([call for call in calls if call[0] == "uv"])
+        self.assertFalse(data.exists())
 
 
 if __name__ == "__main__":
