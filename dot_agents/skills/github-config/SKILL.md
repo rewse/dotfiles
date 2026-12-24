@@ -82,7 +82,7 @@ Give every public repository the branch ruleset `Protect main`:
 
 - Target the default branch (`~DEFAULT_BRANCH`).
 - Block force pushes and deletion.
-- Require a pull request before merging, with no required approvals and squash as the only allowed merge method.
+- Require a pull request before merging, with no required approvals and squash as the only allowed merge method. A production fork whose upstream upgrades merge with a merge commit, such as `rewse/teslamate`, also allows merge commits.
 - Require the job names in `test.yml` (`Test`, or each job where they differ, as in `rewse/actions`) and `lint.yml` (`pre-commit`) to pass, with GitHub Actions (app ID 15368) as their source and without requiring the branch to be up to date. A repository without one of these workflows requires only the checks it has.
 - Let only the repository admin role bypass it, and only on pull requests (bypass mode `pull_request`).
 
