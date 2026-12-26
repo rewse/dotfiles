@@ -14,14 +14,15 @@ aws bedrock-agentcore invoke-web-search \
   --profile agentcore-websearch --region ap-northeast-1 \
   --web-search-id web-search.v1 \
   --search-query "<query>" --max-results 10 \
-  --output json \
+  --output json --no-cli-pager \
   --query 'results[].{title:title,url:url,publishedAt:publishedAt,text:text}'
 ```
 
 - Always pass `--region ap-northeast-1`. `AWS_REGION` overrides a profile's `region`, and agent shells often set it to another Region for Bedrock, where the role is denied.
 - Always pass `--max-results`, from 1 to 25. Without it the API returns 25 results, each with a long text extract. Start with 5 to 10.
 - Keep `--search-query` to 200 characters or fewer; longer queries fail with a validation error.
-- `publishedAt` and `title` are absent when the index does not know them.
+- Always pass `--no-cli-pager`, so a long response cannot open a pager and wait for input.
+- Every result has `text`; `title`, `url`, and `publishedAt` are absent when the index does not know them.
 
 ## Filters
 
@@ -33,7 +34,7 @@ aws bedrock-agentcore invoke-web-search \
   --web-search-id web-search.v1 \
   --search-query "S3 lifecycle rules" --max-results 5 \
   --filters '{"domainFilter":{"include":["docs.aws.amazon.com"]},"publishedDateFilter":{"publishedAfter":"2026-01-01T00:00:00Z"}}' \
-  --output json \
+  --output json --no-cli-pager \
   --query 'results[].{title:title,url:url,publishedAt:publishedAt,text:text}'
 ```
 
@@ -43,7 +44,7 @@ Pass `--user-location country=<code>` with an ISO 3166-1 alpha-2 code, such as `
 
 ## Citing results
 
-Cite the title and URL of every result you use in the answer. AWS requires attribution for AgentCore Web Search results.
+Cite the URL of every result you use in the answer, with its title when the result has one. AWS requires attribution for AgentCore Web Search results. Do not use a result that has no URL, and do not guess a link for it. When no result with a URL remains, search again with `tvly`.
 
 ## When to use tvly instead
 
