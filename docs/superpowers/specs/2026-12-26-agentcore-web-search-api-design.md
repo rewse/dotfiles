@@ -35,7 +35,7 @@ AgentCore Web Search は、upstream の `aws-samples/sample-agentcore-websearch-
 ### chezmoi(このリポジトリ)
 
 1. スキル `agentcore-web-search` を `dot_agents/skills/agentcore-web-search/SKILL.md` に作り、`dot_claude/skills/` と `private_dot_kiro/skills/` にディレクトリの symlink を足す。名前を upstream の `agentcore-websearch` と変えるのは、`npx skills` が入れた同名のディレクトリを `remove_skills` で消すときに、chezmoi が置いた新しいスキルまで消さないようにするため。スキルに書くこと:
-   - コマンドの形: `aws bedrock-agentcore invoke-web-search --profile agentcore-websearch --web-search-id web-search.v1 --search-query "<query>" --max-results <n> --output json --query 'results[].{title:title,url:url,publishedAt:publishedAt,text:text}'`。リージョンはプロファイルから取る。
+   - コマンドの形: `aws bedrock-agentcore invoke-web-search --profile agentcore-websearch --region ap-northeast-1 --web-search-id web-search.v1 --search-query "<query>" --max-results <n> --output json --query 'results[].{title:title,url:url,publishedAt:publishedAt,text:text}'`。`--region` は毎回明示する。環境変数 `AWS_REGION` はプロファイルの `region` より優先され、Claude Code のシェルには Bedrock 用に `AWS_REGION=us-west-2` が入っているので、省略すると東京に絞ったポリシーに拒否される。
    - `--max-results` は毎回指定する。省略すると API は25件返す。
    - `--search-query` は200字まで。
    - `--filters` の書き方(`domainFilter` の `include` / `exclude`、`publishedDateFilter` の `publishedAfter` / `publishedBefore`)。日付は RFC 3339 の UTC で、両端を含む。
@@ -65,9 +65,10 @@ AgentCore Web Search は、upstream の `aws-samples/sample-agentcore-websearch-
 
 1. ansible-playbooks の PR をマージし、`ansible-playbooks-iam` をデプロイする(デプロイの前に利用者の確認を取る)。
 2. 業務 Mac で `aws bedrock-agentcore invoke-web-search --profile agentcore-websearch ... --max-results 1` が結果を返すことを確かめる。業務 Mac では `source_profile` が `admin`(Isengard の Admin ロール)、fox / hotel / youth では `default`(IAM ユーザー `tats`)になる。trust policy はこの2つを信頼する。
-3. chezmoi の PR を出し、マージ後に `chezmoi apply` で新しいスキルとルールを配る。
+3. chezmoi の変更をブランチ上で業務 Mac に `chezmoi apply` し、新しいスキルで検索できることと、古いスキルが消えたことを確かめる。
 4. dotfiles-internal のコメントを直す。
 5. スタック `agentcore-websearch` を削除する。
+6. 設計書と計画をアーカイブするコミットを足して、chezmoi の PR を出す。アーカイブを実装と同じ PR に入れるために、スタックの削除を PR より前に行う。
 
 upstream の CLI は今も動いていないので、1 で先に消しても失うものはない。
 
