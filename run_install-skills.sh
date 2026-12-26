@@ -136,9 +136,9 @@ install_skills anthropics/skills \
 # impeccable covers frontend design work, so remove the overlapping skill.
 remove_skills frontend-design
 
-# AWS AgentCore Web Search. The skill drives the agentcore-websearch CLI, which
-# ansible installs via uv; the gateway URL comes from AGENTCORE_GATEWAY_URL.
-install_skills aws-samples/sample-agentcore-websearch-agent-skill agentcore-websearch
+# The aws-samples AgentCore Web Search skill needs a self-hosted gateway.
+# agentcore-web-search calls the Web Search API directly, so remove it.
+remove_skills agentcore-websearch
 
 # hugohe3 PPT Master is no longer used. Remove the skill and the uv venv
 # that held its Python dependencies on hosts that still have them.

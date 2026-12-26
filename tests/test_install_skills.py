@@ -292,6 +292,22 @@ class InstallSkillsTest(unittest.TestCase):
                     f"obra/superpowers#{aged_commit('obra/superpowers')}", sources
                 )
 
+    def test_agentcore_gateway_skill_is_not_installed(self) -> None:
+        result, calls = self.run_script()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        sources = [call[2] for call in self.skill_adds(calls)]
+        self.assertFalse([s for s in sources if s.startswith("aws-samples/")])
+
+    def test_installed_agentcore_gateway_skill_is_uninstalled(self) -> None:
+        self.write_executable(
+            "skills",
+            FAKE_LOGGER
+            + 'if [ "$1" = list ]; then echo \'[{"name": "agentcore-websearch"}]\'; fi\n',
+        )
+        result, calls = self.run_script()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(["skills", "remove", "-g", "-y", "agentcore-websearch"], calls)
+
     def test_ppt_master_and_its_venv_are_removed(self) -> None:
         data = self.home / ".local/share/ppt-master"
         (data / "venv/bin").mkdir(parents=True)

@@ -150,7 +150,7 @@ When a URL fetch is denied (403, access denied, bot block), retry with `tvly ext
 
 ### Web Search
 
-Use `tvly` for web search, not a built-in web search or fetch tool. Before running `tvly`, read the `tavily-research` skill for `tvly research` or the `tavily-search` skill for any other subcommand, including the reference it points to for that subcommand, and follow its guidance on flags and output handling.
+Search the web with the `agentcore-web-search` skill first, not with a built-in web search or fetch tool. Use `tvly` instead when the `agentcore-websearch` profile or its credentials are unavailable, when the AgentCore call fails, or when the task needs crawling a site, mapping a domain, extracting a page, or multi-step research. Before running `tvly`, read the `tavily-research` skill for `tvly research` or the `tavily-search` skill for any other subcommand, including the reference it points to for that subcommand, and follow its guidance on flags and output handling.
 
 ## Dependency Cooldown Standards
 
