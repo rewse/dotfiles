@@ -44,16 +44,7 @@ Pass `--user-location country=<code>` with an ISO 3166-1 alpha-2 code, such as `
 
 ## Citing results
 
-Cite the URL of every result you use in the answer, with its title when the result has one. AWS requires attribution for AgentCore Web Search results. Do not use a result that has no URL, and do not guess a link for it. When no result with a URL remains, search again with `tvly`.
-
-## When to use tvly instead
-
-Switch to `tvly`, reading the `tavily-search` or `tavily-research` skill first, when:
-
-- the profile is missing, as on hosts without AWS credentials: `The config profile (agentcore-websearch) could not be found`;
-- credentials cannot be obtained or have expired, such as `Unable to locate credentials`, an `isengardcli` failure, or `ExpiredToken`;
-- the call fails with `AccessDeniedException`, a throttling error, or any other error after one retry;
-- the task needs crawling a site, mapping a domain, extracting a page, or multi-step research.
+Cite the URL of every result you use in the answer, with its title when the result has one. AWS requires attribution for AgentCore Web Search results. Do not use a result that has no URL, and do not guess a link for it.
 
 ## Cost
 
