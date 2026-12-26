@@ -19,6 +19,12 @@ credential_process = isengardcli credentials --role Admin --awscli 070392599442
 
 {{- if $sourceProfile }}
 
+[profile agentcore-websearch]
+region = ap-northeast-1
+output = yaml
+role_arn = arn:aws:iam::070392599442:role/agentcore-websearch
+source_profile = {{ $sourceProfile }}
+
 [profile alfa-ssm]
 region = ap-northeast-1
 output = yaml
