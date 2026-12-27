@@ -28,11 +28,12 @@
 
 | 作業中 | レビュー役の `--agent` | 安い / 標準 / 最上位 |
 |---|---|---|
-| Claude Code | `codex` | `global.openai.gpt-6.2-luna` / `-terra` / `-sol` |
+| Claude Code | `codex` | `global.openai.gpt-6-luna` / `global.openai.gpt-6.1-terra` / `global.openai.gpt-6.2-sol` |
 | Codex | `claude` | `haiku` / `sonnet` / `opus` |
 | Kiro(Claude で動作) | `kiro` | `gpt-5.6-luna` / `gpt-5.6-terra` / `gpt-5.6-sol` |
 | Kiro(GPT で動作) | `kiro` | `claude-haiku-5.5` / `claude-sonnet-5.5` / `claude-opus-5.5` |
 
+- Codex のモデル ID は Bedrock の推論プロファイルから選んだ。各格で最も新しい版を選ぶと、gpt-6.2 には sol しかないので、格ごとに版がそろわない。Astra は最上位の格だが、レート制限が厳しいので使わない。
 - 相手の CLI がないとき(dispatch がタブを開く前に `<cli> not found` で終わる)や、起動に失敗したときは、同じ CLI と同じ系統のモデルで起動し直し、そのことを利用者に一言伝える。
 - subagent-driven-development の修正ループで格を一段上げる指示は、置き換えた先の系統の中で上げる。
 - レビュー役を `--resume` で続けるときは、最初に起動したときと同じエージェントで続ける。
@@ -40,6 +41,5 @@
 
 ## 作る人に任せること
 
-- `global.openai.gpt-6.2-*` の 3 つの格が Codex で実在するかの確認。違ったら実在する ID に直す。
 - `SKILL.md` の中での書き方と置き場所。決まりは Dispatch 節の `--agent` の説明に足すのが自然。
 - writing-skills の手順に沿った、変更前後の振る舞いの確かめ方。
