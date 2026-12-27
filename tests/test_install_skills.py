@@ -27,7 +27,8 @@ FAKE_LOGGER = """\
 # "evil" as its default branch, which the script must ignore. Every branch's
 # activity is a fresh push, a branch deletion and a zero SHA that must be
 # skipped, the aged merge, and an older push, with commits that differ per
-# branch.
+# branch. A compare of the aged commit with the branch reports it still on the
+# branch unless the repository's behaviour says the branch was rolled back.
 FAKE_GH = """\
 #!{python}
 import datetime, hashlib, json, os, subprocess, sys, urllib.parse
@@ -38,7 +39,7 @@ if args[:1] != ["api"]:
     sys.exit(1)
 path = args[1].split("?", 1)[0]
 parts = path.split("/")
-if parts[:1] != ["repos"] or len(parts) not in (3, 4):
+if parts[:1] != ["repos"] or len(parts) not in (3, 4, 5):
     sys.exit(1)
 repo = "/".join(parts[1:3])
 behaviour = json.loads(os.environ.get("FAKE_GH", "{{}}")).get(repo)
@@ -58,7 +59,11 @@ def activity(kind, days, after):
             "timestamp": at(days), "after": after}}
 if len(parts) == 3:
     body = {{"default_branch": "evil"}}
-elif parts[3] != "activity":
+elif parts[3] == "compare" and len(parts) == 5:
+    # A rolled-back branch no longer contains the aged commit.
+    status = {{"rolled-back": "diverged", "reset": "behind"}}.get(behaviour, "ahead")
+    body = {{"status": status}}
+elif parts[3] != "activity" or len(parts) != 4:
     sys.exit(1)
 elif behaviour == "empty":
     body = []
@@ -187,6 +192,15 @@ class InstallSkillsTest(unittest.TestCase):
             [call for call in calls if call[0] == "gh" and "/commits" in call[2]]
         )
 
+    def test_checks_the_aged_commit_is_still_on_the_branch(self) -> None:
+        result, calls = self.run_script()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        repo = "blader/humanizer"
+        self.assertIn(
+            f"repos/{repo}/compare/{aged_commit(repo)}...main",
+            [call[2] for call in calls if call[0] == "gh"],
+        )
+
     def test_ignores_the_upstream_default_branch(self) -> None:
         # An upstream can make any aged side branch its default, so the branch
         # comes from the script, never from the repository metadata.
@@ -279,7 +293,14 @@ class InstallSkillsTest(unittest.TestCase):
         )
 
     def test_keeps_installed_skills_when_no_aged_commit_resolves(self) -> None:
-        for behaviour in ("bad-sha", "empty", "fail", "fresh-only"):
+        for behaviour in (
+            "bad-sha",
+            "empty",
+            "fail",
+            "fresh-only",
+            "reset",
+            "rolled-back",
+        ):
             with self.subTest(behaviour=behaviour):
                 self.calls.unlink(missing_ok=True)
                 result, calls = self.run_script(gh={"blader/humanizer": behaviour})
