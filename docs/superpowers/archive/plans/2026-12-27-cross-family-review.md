@@ -8,7 +8,7 @@
 
 **Tech Stack:** Markdown、kiro-cli(headless)、bash
 
-**Spec:** `docs/superpowers/specs/2026-12-27-cross-family-review-design.md`
+**Spec:** `docs/superpowers/archive/specs/2026-12-27-cross-family-review-design.md`
 
 ## Global Constraints
 
