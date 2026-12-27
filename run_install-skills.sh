@@ -27,10 +27,11 @@ record_failure() {
 # Third-party skills install from the commit that a branch named in this
 # script pointed at COOLDOWN_DAYS ago, matching npm's min-release-age and uv's
 # exclude-newer, so a bad upstream push has time to be noticed and reverted
-# before it reaches this machine. The branch is main unless a call passes
-# --branch. It never comes from the upstream's default branch, because an
-# upstream could push to a side branch, wait out the cooldown, and then make
-# that branch the default.
+# before it reaches this machine. A revert pushed on top of a bad commit takes
+# effect only once it has aged past the cooldown as well. The branch is main
+# unless a call passes --branch. It never comes from the upstream's default
+# branch, because an upstream could push to a side branch, wait out the
+# cooldown, and then make that branch the default.
 COOLDOWN_DAYS=4
 cooldown_epoch=$(($(date +%s) - COOLDOWN_DAYS * 86400))
 # GNU date reads -d @EPOCH; BSD date reads -r EPOCH, which GNU takes as a file.
@@ -38,8 +39,9 @@ COOLDOWN_UNTIL="$(date -u -d "@$cooldown_epoch" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null 
   date -u -r "$cooldown_epoch" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null)"
 
 # Prints the `skills add` source for OWNER/REPO on BRANCH: OWNER/REPO#COMMIT
-# past the cooldown, or OWNER/REPO for this account's own repositories, which
-# track their default branch. Fails when GitHub returns no such commit.
+# past the cooldown and still on the branch, or OWNER/REPO for this account's
+# own repositories, which track their default branch. Fails when GitHub
+# returns no such commit.
 #
 # The commit comes from the repository activity, which records when GitHub
 # moved the branch by a push or a merge, rather than from commit dates, which
@@ -63,6 +65,13 @@ skill_source() {
       | max_by(.timestamp) | .after // empty" \
     < /dev/null)" || return 1
   [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || return 1
+  # A force push or reset that rolled the branch back past the aged commit
+  # leaves it off the branch; skip the source rather than install it.
+  case "$(gh api "repos/$repo/compare/$commit...$branch" --jq .status \
+    < /dev/null)" in
+    ahead | identical) ;;
+    *) return 1 ;;
+  esac
   echo "$repo#$commit"
 }
 
