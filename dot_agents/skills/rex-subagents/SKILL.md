@@ -63,7 +63,7 @@ Pick a reviewer's rung from the session model's rung and the model the calling s
 
 For example, a Claude Code session on `opus` dispatches a fast, cheap reviewer on `global.openai.gpt-6.1-terra`, a standard one on `global.openai.gpt-6.2-sol`, and the most capable one on `global.openai.gpt-6.3-astra`.
 
-- Read the session model's rung from its name in any column. Treat Kiro's `auto` model as rung 2 on the Claude side.
+- Read the session model's rung from its name in any column. When the name is in no column, such as Kiro's `auto` or a model the tables do not list, treat the session as rung 2 on the Claude side, so its reviewer comes from the GPT column.
 - When the rung falls outside the column, use the column's nearest rung: rung 1 below `haiku` or luna, and rung 3 for rung 4 in GPT (Kiro).
 - When a rung 4 model fails with a rate limit error, dispatch again on rung 3 of the same column.
 - When the reviewer agent's CLI is missing (`dispatch` exits with `dispatch: <cli> not found`) or its session fails to start, fall back in this order, and tell the user in one line each time the reviewer moves to another agent or family:
