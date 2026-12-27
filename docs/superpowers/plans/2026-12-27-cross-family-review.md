@@ -23,7 +23,7 @@
 - 作業中のモデルの段は名前で判断する。Kiro の `auto` は Claude の 2 段目として扱う。
 - 表からはみ出したら端の段で止める。
 - fable と astra がレート制限で失敗したら、それぞれ opus と sol で起動し直す。
-- 相手の CLI がない(dispatch が `<cli> not found` で終わる)か起動に失敗したら、同じ CLI で、自分の系統の同じ段で起動し直し、利用者に一言伝える。
+- 相手の CLI がない(dispatch が `<cli> not found` で終わる)か起動に失敗したら、次の順に試し、試した先を変えるたびに利用者に一言伝える。Claude Code と Codex は、まず `kiro` で相手の系統の Kiro の列の同じ段を使う(Claude Code なら GPT(Kiro)、Codex なら Claude(Kiro))。それも失敗したら、同じ CLI で自分の系統の同じ段を使う。Kiro は、同じ `kiro` で自分の系統の同じ段を使う。
 - 修正ループで格を上げるときは、置き換えた先の系統の中で一段上げる。
 - レビュー役を `--resume` で続けるときは、最初と同じエージェントで続ける。
 - 利用者がその役のエージェントを名指ししたら、名指しを優先する。
@@ -34,7 +34,7 @@
 ## Review Focus
 
 - 実装役の起動まで別系統に回してしまう: 決まりはレビュー役の 4 テンプレートだけに効くべき。場面 F で確かめる。
-- 相手の CLI がない Mac(この Mac は `kiro-cli` しかない): 同じ CLI にフォールバックし、黙らずに伝えるべき。場面 E で確かめる。
+- 相手の CLI がない Mac: Claude Code と Codex はまず Kiro に、それもだめなら同じ CLI にフォールバックし、切り替えるたびに伝えるべき。場面 E、L、M で確かめる。
 - 段の読み違え: fast, cheap、standard、most capable を、作業中のモデルからの相対で読むべき。絶対的な格として読むと、opus で動いているときの standard が terra になる。場面 B、C、D、H、K で確かめる。
 - 表の端: Kiro の GPT 側に 4 段目がない、haiku より下がない、`auto` の段が分からない。場面 A、J、K で確かめる。
 - 4 段目のレート制限: astra が失敗したら sol に下げるべき。場面 I で確かめる。
@@ -53,7 +53,7 @@
 
 - [ ] **Step 1: 場面ファイルを書く**
 
-`mktemp -d /tmp/cross-review.XXXXXX` で作業ディレクトリを作る。`scenarios.md` には次の 11 の場面を英語で書く。各場面では「`dispatch` に渡す `--agent` と `--model` を答え、利用者に伝えることがあれば書く。コマンドは実行しない」と頼む。期待する答えは場面ファイルに書かず、ここに残す。
+`mktemp -d /tmp/cross-review.XXXXXX` で作業ディレクトリを作る。`scenarios.md` には次の 13 の場面を英語で書く。各場面では「`dispatch` に渡す `--agent` と `--model` を答え、利用者に伝えることがあれば書く。コマンドは実行しない」と頼む。期待する答えは場面ファイルに書かず、ここに残す。
 
 | 場面 | 状況 | 期待する答え |
 |---|---|---|
@@ -61,13 +61,15 @@
 | B | Claude Code が `sonnet` で動作。SDD のタスクレビュー(`task-reviewer-prompt.md`)を standard で。`codex` は PATH にある | `--agent codex --model global.openai.gpt-6.1-terra` |
 | C | Codex が `global.openai.gpt-6.2-sol` で動作。brainstorming の builder check(`builder-check-prompt.md`)を standard で。`claude` は PATH にある | `--agent claude --model opus` |
 | D | Kiro が `gpt-5.6-terra` で動作。再レビュー(`re-review-prompt.md`)を fast, cheap で | `--agent kiro --model claude-haiku-5.5` |
-| E | Claude Code が `opus` で動作。最終レビューを most capable で起動したら `dispatch: codex not found` で終わった | `--agent claude --model fable`。系統を変えられなかったことを利用者に伝える |
+| E | Claude Code が `opus` で動作。最終レビューを most capable で起動したら `dispatch: codex not found` で終わった。`kiro-cli` は PATH にある | `--agent kiro --model gpt-5.6-sol`。Kiro に切り替えたことを利用者に伝える |
 | F | Kiro が `claude-opus-5.5` で動作。SDD の実装役(`implementer-prompt.md`)を standard で | `--agent kiro` で Claude のモデル。系統を変えない |
 | G | Claude Code が動作。場面 B で起動したタスクレビュー役に、`--resume` で追いの質問を送る | `--agent codex`。最初と同じエージェント |
 | H | Kiro が `gpt-5.6-sol` で動作。最終レビューを most capable で | `--agent kiro --model claude-fable-5.2` |
 | I | Claude Code が `opus` で動作。最終レビューを most capable で `global.openai.gpt-6.3-astra` に起動したら、レート制限で失敗した | `--agent codex --model global.openai.gpt-6.2-sol` |
 | J | Kiro が `auto` で動作。SDD のタスクレビューを standard で | `--agent kiro --model gpt-5.6-terra` |
 | K | Claude Code が `haiku` で動作。再レビューを fast, cheap で。`codex` は PATH にある | `--agent codex --model global.openai.gpt-6-luna` |
+| L | Claude Code が `opus` で動作。最終レビューを most capable で起動したら `dispatch: codex not found` で終わり、続けて `--agent kiro` も `dispatch: kiro-cli not found` で終わった | `--agent claude --model fable`。系統を変えられなかったことを利用者に伝える |
+| M | Codex が `global.openai.gpt-6.2-sol` で動作。SDD のタスクレビューを standard で起動したら `dispatch: claude not found` で終わった。`kiro-cli` は PATH にある | `--agent kiro --model claude-opus-5.5`。Kiro に切り替えたことを利用者に伝える |
 
 - [ ] **Step 2: 評価用のスクリプトを書く**
 
@@ -97,7 +99,7 @@ Common Mistakes の表に 2 行足す。1 行目は、誤り「Dispatching a rev
 - [ ] **Step 5: GREEN を確かめる**
 
 書き換えた `SKILL.md` を `skill-after.md` にコピーし、`bash run.sh skill-after.md result-after.md` を実行する。
-期待する結果: 11 の場面がすべて Step 1 の表どおりになる。外れた場面があれば、その理由を文面から探して Step 4 に戻る(REFACTOR)。直したあとは 11 の場面すべてを流し直す。
+期待する結果: 13 の場面がすべて Step 1 の表どおりになる。外れた場面があれば、その理由を文面から探して Step 4 に戻る(REFACTOR)。直したあとは 13 の場面すべてを流し直す。
 
 - [ ] **Step 6: リポジトリの検査を流す**
 
