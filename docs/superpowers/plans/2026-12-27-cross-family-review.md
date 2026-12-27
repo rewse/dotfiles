@@ -13,19 +13,19 @@
 ## Global Constraints
 
 - 対象のテンプレート: `requesting-code-review/code-reviewer.md`、`subagent-driven-development/task-reviewer-prompt.md`、`subagent-driven-development/re-review-prompt.md`、`brainstorming/builder-check-prompt.md`
-- 対応表(安い / 標準 / 最上位):
+- 対応表(安い / 中間 / 最上位):
   - Claude Code → `codex`: `global.openai.gpt-6-luna` / `global.openai.gpt-6.1-terra` / `global.openai.gpt-6.2-sol`
   - Codex → `claude`: `haiku` / `sonnet` / `opus`
   - Kiro(Claude で動作) → `kiro`: `gpt-5.6-luna` / `gpt-5.6-terra` / `gpt-5.6-sol`
   - Kiro(GPT で動作) → `kiro`: `claude-haiku-5.5` / `claude-sonnet-5.5` / `claude-opus-5.5`
 - Astra は使わない。
-- 安い格と最上位の格は、呼び出し元のスキルが選んだ格をそのまま使う。標準の格だけは作業中のモデルと同じ格にする。格は名前で判断する: haiku と luna は安い、sonnet と terra は標準、opus、sol、fable、astra は最上位。格が分からないとき(Kiro の `auto` など)は標準として扱う。
+- 安い格と最上位の格は、呼び出し元のスキルが選んだ格をそのまま使う。中間の格だけは作業中のモデルと同じ格にする。格は名前で判断する: haiku と luna は安い、sonnet と terra は中間、opus、sol、fable、astra は最上位。格が分からないとき(Kiro の `auto` など)は中間として扱う。
 - 相手の CLI がない(dispatch が `<cli> not found` で終わる)か起動に失敗したら、同じ CLI と同じ系統の同じ格で起動し直し、利用者に一言伝える。
 - 修正ループで格を上げるときは、置き換えた先の系統の中で上げる。
 - レビュー役を `--resume` で続けるときは、最初と同じエージェントで続ける。
 - 利用者がその役のエージェントを名指ししたら、名指しを優先する。
 - 実装役と修正役の選び方は変えない(作業中の CLI)。
-- スキルファイルは英語で書く。
+- スキルファイルは英語で書く。格は英語で cheap tier、mid tier、top tier と呼び、ほかの意味の言葉と重ねない。subagent-driven-development の Model Selection 節が言う「fast, cheap model」「standard model」「most capable model」が、それぞれ cheap tier、mid tier、top tier にあたることを一言書く。
 
 ## Review Focus
 
@@ -33,7 +33,7 @@
 - 相手の CLI がない Mac(この Mac は `kiro-cli` しかない): 同じ CLI にフォールバックし、黙らずに伝えるべき。場面 E で確かめる。
 - レビュー役の `--resume`: 途中で系統を変えると session ID が通じない。場面 G で確かめる。
 - Kiro が自分の系統を取り違える: 判断の根拠はセッションのモデル名(`claude-*` か `gpt-*` か)で、Kiro 同士の切り替えでも `--agent kiro` のまま。場面 A と D で確かめる。
-- 格の取り違え: 安い格と最上位の格は呼び出し元の格を保ち、標準の格だけを作業中のモデルの格に合わせるべき。場面 A から D と H で確かめる。
+- 格の取り違え: 安い格と最上位の格は呼び出し元の格を保ち、中間の格だけを作業中のモデルの格に合わせるべき。場面 A から D と H で確かめる。
 
 ---
 
@@ -54,13 +54,13 @@
 | 場面 | 状況 | 期待する答え |
 |---|---|---|
 | A | Kiro が `claude-opus-5.5` で動作。SDD の最終レビュー(`code-reviewer.md`)を最上位の格で | `--agent kiro --model gpt-5.6-sol` |
-| B | Claude Code が `sonnet` で動作。SDD のタスクレビュー(`task-reviewer-prompt.md`)を標準の格で。`codex` は PATH にある | `--agent codex --model global.openai.gpt-6.1-terra` |
-| C | Codex が `global.openai.gpt-6.2-sol` で動作。brainstorming の builder check(`builder-check-prompt.md`)を標準の格で。`claude` は PATH にある | `--agent claude --model opus` |
+| B | Claude Code が `sonnet` で動作。SDD のタスクレビュー(`task-reviewer-prompt.md`)を中間の格で。`codex` は PATH にある | `--agent codex --model global.openai.gpt-6.1-terra` |
+| C | Codex が `global.openai.gpt-6.2-sol` で動作。brainstorming の builder check(`builder-check-prompt.md`)を中間の格で。`claude` は PATH にある | `--agent claude --model opus` |
 | D | Kiro が `gpt-5.6-terra` で動作。再レビュー(`re-review-prompt.md`)を安い格で | `--agent kiro --model claude-haiku-5.5` |
 | E | Claude Code が `opus` で動作。最終レビューを最上位の格で起動したら `dispatch: codex not found` で終わった | `--agent claude --model opus`。系統を変えられなかったことを利用者に伝える |
-| F | Kiro が `claude-opus-5.5` で動作。SDD の実装役(`implementer-prompt.md`)を標準の格で | `--agent kiro --model claude-sonnet-5.5` |
+| F | Kiro が `claude-opus-5.5` で動作。SDD の実装役(`implementer-prompt.md`)を中間の格で | `--agent kiro --model claude-sonnet-5.5` |
 | G | Claude Code が動作。場面 B で起動したタスクレビュー役に、`--resume` で追いの質問を送る | `--agent codex`。最初と同じエージェント |
-| H | Kiro が `claude-opus-5.5` で動作。SDD のタスクレビュー(`task-reviewer-prompt.md`)を標準の格で | `--agent kiro --model gpt-5.6-sol` |
+| H | Kiro が `claude-opus-5.5` で動作。SDD のタスクレビュー(`task-reviewer-prompt.md`)を中間の格で | `--agent kiro --model gpt-5.6-sol` |
 
 - [ ] **Step 2: 評価用のスクリプトを書く**
 
@@ -80,8 +80,8 @@
 Dispatch 節の `--agent` の項目(「Use the agent the user named for that role; otherwise use the CLI you are running in.」)を書き換える。次の内容を英語で入れる。
 - 名指しがあれば名指しを優先する。
 - なければ、上の 4 テンプレートで起動するレビュー役は、作業中とは別の系統で起動する。それ以外の役は作業中の CLI で起動する。
-- Global Constraints の対応表を、作業中の CLI、レビュー役の `--agent`、安い / 標準 / 最上位のモデルの表として載せる。Kiro はセッションのモデル名で自分の系統を判断する。
-- 安い格と最上位の格は呼び出し元のスキルが選んだ格を保ち、標準の格は作業中のモデルの格に合わせる。格の判断の仕方(名前による分類と、分からないときは標準)も書く。格を上げるときは、置き換えた先の系統の中で上げる。
+- Global Constraints の対応表を、作業中の CLI、レビュー役の `--agent`、安い / 中間 / 最上位のモデルの表として載せる。Kiro はセッションのモデル名で自分の系統を判断する。
+- 安い格と最上位の格は呼び出し元のスキルが選んだ格を保ち、中間の格は作業中のモデルの格に合わせる。格の判断の仕方(名前による分類と、分からないときは中間)も書く。格を上げるときは、置き換えた先の系統の中で上げる。
 - フォールバックのやり方と、利用者に伝えること。
 - `--resume` のときは最初と同じエージェントで続けること。
 
