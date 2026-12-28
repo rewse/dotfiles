@@ -79,7 +79,7 @@ Use these exact headings, in this order.
 | Why | Recommended | What is hard today, and what gets better |
 | Workaround | Optional | When there is a way to get by today, and why it falls short |
 | Out of scope | Optional | When the scope could be misread; placed before the solution |
-| Proposal | Optional | When there is an idea of how to build it |
+| Proposal | Optional | When the writer or their agent will build it, or the maintainers asked for an implementation idea |
 | Alternatives | Optional | When other approaches were considered and set aside |
 | References | Optional | As in Bug |
 
@@ -120,3 +120,4 @@ Limitations follows Changes and Not verified follows Tests, because each is judg
 - Put the links to sources in References, one `- [Title](URL)` line each, with the page's own title as Title. On platforms without Markdown, use their link markup, such as `* [Title|URL]` in Jira. In the other sections, name a source in words where it supports a claim, such as "RFC 8259, section 6".
 - Fold logs, command output, and diffs longer than 10 lines, with the fold's label naming what is inside. Use `<details><summary>…</summary>` on GitHub and GitLab, and the platform's own collapsible markup elsewhere, such as `{expand:…}` in Jira. Where the platform has none, attach the full output and quote only the decisive lines in the body. Keep the short description and the decisive lines outside the fold.
 - Never fold the commands in Steps or After merge, whatever their length.
+- When neither the writer nor their agent will build a feature and the maintainers have not asked for an implementation idea, describe the behavior a user sees and leave the implementation to whoever builds it: omit Proposal, and write a decision the writer cares about, such as hiding an item rather than deleting it, in Summary or Out of scope without internal names such as functions, settings keys, or file names. Those names may appear in Why as evidence of the current behavior.
