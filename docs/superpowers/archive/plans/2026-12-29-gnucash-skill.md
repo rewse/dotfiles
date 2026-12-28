@@ -8,7 +8,7 @@
 
 **Tech Stack:** chezmoi、Python 3 標準ライブラリ（unittest）、uv、pre-commit
 
-**Spec:** `docs/superpowers/specs/2026-12-29-gnucash-skill-design.md`
+**Spec:** `docs/superpowers/archive/specs/2026-12-29-gnucash-skill-design.md`
 
 ## Global Constraints
 
