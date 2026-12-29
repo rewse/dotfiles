@@ -4,7 +4,7 @@ Keep this file limited to repository-specific constraints that cannot be inferre
 
 ## 1Password
 
-- Store credentials in the `chezmoi` vault and keep credentials for different systems in separate items.
+- Store the credentials that chezmoi templates read in the `chezmoi` vault, and keep credentials for different systems in separate items. Skills may tell an agent to read a credential from another vault at run time, as the `gnucash` skill does from the vault it shares with other GnuCash tools.
 - Use `System - Consumer` only when both parts identify the credential. Use the complete product or service name for System and a stable username or service account for Consumer. Omit a part instead of filling it with a generic purpose, category, access key ID, client ID, UUID, MAC address, or other machine identifier.
 - Use one-part names when appropriate: `Zabbix MCP Server` has no distinguishing Consumer, while `Tats Shibata` and `id_ed25519` have no meaningful System.
 - Use item IDs in committed Secret References so item renames do not break templates.

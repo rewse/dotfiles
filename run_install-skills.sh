@@ -204,8 +204,10 @@ install_skills oracle/skills db
 # scripts/impeccable, which downloads it into ~/.impeccable/bin on first use.
 install_skills pbakaus/impeccable impeccable
 
-# GnuCash database access, shared with the statement importer in the same repository
-install_skills rewse/gnucash-import-agent gnucash
+# gnucash is a custom skill in dot_agents/skills/gnucash. skills CLI may still
+# track it from an earlier install; do not add remove_skills gnucash, which
+# would delete the files chezmoi deploys, and decline if an interactive
+# `skills update -g` offers to remove it.
 
 # Tavily AI. tavily-search covers extract, map and crawl in its references, and
 # replaces the per-command skills that upstream removed; remove those so hosts
