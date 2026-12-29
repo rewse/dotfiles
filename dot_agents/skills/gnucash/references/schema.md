@@ -55,10 +55,10 @@ Use these fields when querying accounts and transactions or generating SQL that 
 | `id` | `integer` | Slot row identifier |
 | `obj_guid` | `varchar(32)` | Owning object, such as a transaction or split |
 | `name` | `varchar(4096)` | Key, such as `notes`, `date-posted`, or `sched-xaction` |
-| `slot_type` | `integer` | Value type; `9` is a frame whose child slots have `obj_guid` equal to its `guid_val` |
-| `guid_val` | `varchar(32)` | GUID value, or the child-slot key of a frame |
+| `slot_type` | `integer` | Value type; `9` (frame) and `8` (list) are containers whose child slots have `obj_guid` equal to their `guid_val` |
+| `guid_val` | `varchar(32)` | GUID value, or the child-slot key of a frame or list |
 
-GnuCash deletes an object's slots, including frame children, together with the object; raw SQL deletes must do the same.
+GnuCash deletes an object's slots, including the children of frames and lists, together with the object; raw SQL deletes must do the same.
 
 ## GUIDs
 
