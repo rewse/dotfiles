@@ -91,7 +91,7 @@ Change data only with a SQL file that the user has approved, after a rollback tr
    SELECT 1 / (CASE WHEN COUNT(*) = 1 THEN 1 ELSE 0 END) FROM changed;
    ```
 
-   To delete a transaction, delete its slots, then its splits, then the transaction. GnuCash keeps a transaction's notes, posted date, and scheduled-transaction link in `slots`, keyed by the transaction's or a split's GUID, and a frame slot (`slot_type = 9`) holds further slots under its `guid_val`. GnuCash removes them when it deletes a transaction, so delete them in the same file, guarded by the count from step 1:
+   To delete a transaction, delete its slots, then its splits, then the transaction. GnuCash keeps a transaction's notes, posted date, and scheduled-transaction link in `slots`, keyed by the transaction's or a split's GUID, and a frame (`slot_type = 9`) or list (`slot_type = 8`) slot holds further slots under its `guid_val`. GnuCash removes them when it deletes a transaction, so delete them in the same file, guarded by the count from step 1:
 
    ```sql
    WITH RECURSIVE owned AS (
@@ -102,7 +102,7 @@ Change data only with a SQL file that the user has approved, after a rollback tr
      UNION ALL
      SELECT c.id, c.slot_type, c.guid_val
      FROM owned f JOIN slots c ON c.obj_guid = f.guid_val
-     WHERE f.slot_type = 9
+     WHERE f.slot_type IN (8, 9)
    ), deleted AS (
      DELETE FROM slots WHERE id IN (SELECT id FROM owned) RETURNING 1
    )
@@ -148,7 +148,7 @@ HAVING t.guid IS NULL OR COUNT(s.guid) = 0
     OR COUNT(DISTINCT s.value_denom) > 1 OR SUM(s.value_num) <> 0;
 ```
 
-For deleted transactions, pass `-v deleted_guids='<guid>,<guid>'` and `-v deleted_split_guids='<guid>,<guid>'` with the split GUIDs kept in step 1, and expect no rows, which shows that no transaction, split, or slot attached to them remains. Slots under a frame slot are deleted in the same statement as the frame, so this checks the slots attached directly:
+For deleted transactions, pass `-v deleted_guids='<guid>,<guid>'` and `-v deleted_split_guids='<guid>,<guid>'` with the split GUIDs kept in step 1, and expect no rows, which shows that no transaction, split, or slot attached to them remains. Slots under a frame or list slot are deleted in the same statement as their parent, so this checks the slots attached directly:
 
 ```sql
 SELECT 'transaction' AS kind, guid FROM transactions

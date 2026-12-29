@@ -53,6 +53,7 @@ class GnuCashSkillDocsTest(unittest.TestCase):
         writes = self.text.split("## Writes", 1)[1]
         self.assertIn("DELETE FROM slots WHERE id IN (SELECT id FROM owned)", writes)
         self.assertIn("c.obj_guid = f.guid_val", writes)
+        self.assertIn("WHERE f.slot_type IN (8, 9)", writes)
         self.assertIn("SELECT 'slot', obj_guid FROM slots", writes)
         self.assertIn("deleted_split_guids", writes)
 
