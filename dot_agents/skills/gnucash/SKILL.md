@@ -77,9 +77,9 @@ Pick the query from [`references/queries.md`](references/queries.md), which has 
 
 Change data only with a SQL file that the user has approved, after a rollback trial. Use this procedure for every hand-written change:
 
-1. Identify the target rows by GUID with a read-only query, and show the user the current transaction and all of its splits.
+1. Identify the target rows by GUID with a read-only query, and show the user the current transaction and all of its splits. For a deletion, also count the slots it removes with the `owned` CTE in step 3 followed by `SELECT COUNT(*) FROM owned`, and keep the split GUIDs for the post-write check.
 2. Create an owner-only work directory with `work_dir=$(mktemp -d /tmp/gnucash.XXXXXX)`, and write the SQL to `$work_dir/change.sql` with a file-writing tool, not with `echo`, `printf`, or a heredoc. The file is exactly one `BEGIN;` ... `COMMIT;` block.
-3. Guard every `UPDATE` and `DELETE` with the target GUID and with the `reconcile_state` read in step 1, so a row that changed since then is not touched. Keep each transaction balanced: change a split's `value` together with its `quantity`, and change the counterpart split in the same file. Delete a transaction's splits before the transaction.
+3. Guard every `UPDATE` and `DELETE` with the target GUID and with the `reconcile_state` read in step 1, so a row that changed since then is not touched. Keep each transaction balanced: change a split's `value` together with its `quantity`, and change the counterpart split in the same file.
    Write each `UPDATE` and `DELETE` so that it fails when it touches a different number of rows than intended. PostgreSQL reports `UPDATE 0` as success, so without this a guard that no longer matches leaves its counterpart change to commit alone. Divide by zero unless the count matches; the error stops psql before `COMMIT`, and the whole block rolls back:
 
    ```sql
@@ -89,6 +89,24 @@ Change data only with a SQL file that the user has approved, after a rollback tr
      RETURNING 1
    )
    SELECT 1 / (CASE WHEN COUNT(*) = 1 THEN 1 ELSE 0 END) FROM changed;
+   ```
+
+   To delete a transaction, delete its slots, then its splits, then the transaction. GnuCash keeps a transaction's notes, posted date, and scheduled-transaction link in `slots`, keyed by the transaction's or a split's GUID, and a frame slot (`slot_type = 9`) holds further slots under its `guid_val`. GnuCash removes them when it deletes a transaction, so delete them in the same file, guarded by the count from step 1:
+
+   ```sql
+   WITH RECURSIVE owned AS (
+     SELECT s.id, s.slot_type, s.guid_val
+     FROM slots s
+     WHERE s.obj_guid = '<tx-guid>'
+        OR s.obj_guid IN (SELECT guid FROM splits WHERE tx_guid = '<tx-guid>')
+     UNION ALL
+     SELECT c.id, c.slot_type, c.guid_val
+     FROM owned f JOIN slots c ON c.obj_guid = f.guid_val
+     WHERE f.slot_type = 9
+   ), deleted AS (
+     DELETE FROM slots WHERE id IN (SELECT id FROM owned) RETURNING 1
+   )
+   SELECT 1 / (CASE WHEN COUNT(*) = <slot-count> THEN 1 ELSE 0 END) FROM deleted;
    ```
 4. Show the user the complete SQL and say what it changes.
 5. Run the rollback trial below. Confirm that it ends with `ROLLBACK` and reports no error.
@@ -130,14 +148,18 @@ HAVING t.guid IS NULL OR COUNT(s.guid) = 0
     OR COUNT(DISTINCT s.value_denom) > 1 OR SUM(s.value_num) <> 0;
 ```
 
-For deleted transactions, pass `-v deleted_guids='<guid>,<guid>'` and expect no rows, which shows that neither the transaction nor any of its splits remains:
+For deleted transactions, pass `-v deleted_guids='<guid>,<guid>'` and `-v deleted_split_guids='<guid>,<guid>'` with the split GUIDs kept in step 1, and expect no rows, which shows that no transaction, split, or slot attached to them remains. Slots under a frame slot are deleted in the same statement as the frame, so this checks the slots attached directly:
 
 ```sql
 SELECT 'transaction' AS kind, guid FROM transactions
 WHERE guid = ANY (string_to_array(:'deleted_guids', ','))
 UNION ALL
 SELECT 'split', guid FROM splits
-WHERE tx_guid = ANY (string_to_array(:'deleted_guids', ','));
+WHERE tx_guid = ANY (string_to_array(:'deleted_guids', ','))
+UNION ALL
+SELECT 'slot', obj_guid FROM slots
+WHERE obj_guid = ANY (string_to_array(:'deleted_guids', ',')
+                      || string_to_array(:'deleted_split_guids', ','));
 ```
 
 Then show the user the changed transactions with a read-only query. Delete `$work_dir` once the checks pass.
