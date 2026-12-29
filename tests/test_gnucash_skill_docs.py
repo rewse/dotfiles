@@ -49,6 +49,13 @@ class GnuCashSkillDocsTest(unittest.TestCase):
         self.assertIn("LEFT JOIN transactions t ON t.guid = g.tx_guid", writes)
         self.assertIn("deleted_guids", writes)
 
+    def test_deletion_removes_and_checks_slots(self):
+        writes = self.text.split("## Writes", 1)[1]
+        self.assertIn("DELETE FROM slots WHERE id IN (SELECT id FROM owned)", writes)
+        self.assertIn("c.obj_guid = f.guid_val", writes)
+        self.assertIn("SELECT 'slot', obj_guid FROM slots", writes)
+        self.assertIn("deleted_split_guids", writes)
+
     def test_subtree_filter_does_not_use_like_wildcards(self):
         queries = (SKILL_DIR / "references/queries.md").read_text(encoding="utf-8")
         self.assertNotIn("LIKE :'account_path'", queries)

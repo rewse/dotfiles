@@ -48,6 +48,18 @@ Use these fields when querying accounts and transactions or generating SQL that 
 | `commodities` | `guid`, `namespace`, `mnemonic`, `fraction` |
 | `prices` | `guid`, `commodity_guid`, `currency_guid`, `date`, `source`, `type`, `value_num`, `value_denom` |
 
+### slots
+
+| Field | Type | Use |
+|---|---|---|
+| `id` | `integer` | Slot row identifier |
+| `obj_guid` | `varchar(32)` | Owning object, such as a transaction or split |
+| `name` | `varchar(4096)` | Key, such as `notes`, `date-posted`, or `sched-xaction` |
+| `slot_type` | `integer` | Value type; `9` is a frame whose child slots have `obj_guid` equal to its `guid_val` |
+| `guid_val` | `varchar(32)` | GUID value, or the child-slot key of a frame |
+
+GnuCash deletes an object's slots, including frame children, together with the object; raw SQL deletes must do the same.
+
 ## GUIDs
 
 Generate a 32-character lowercase hexadecimal GUID without hyphens:
