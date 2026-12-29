@@ -122,7 +122,18 @@ class RexSshAgentActionsTest(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("actions: 2", result.stdout)
-        self.assertIn("bindings: 2", result.stdout)
+        self.assertIn("bindings: 15", result.stdout)
+
+    def test_cmd_keys_never_reach_the_terminal(self) -> None:
+        bindings = self.lua(
+            "(function() local t = {} for _, b in ipairs(rex.bindings()) do "
+            't[b.key] = b.action or "function" end return t end)()'
+        )
+        self.assertEqual(bindings["cmd+a"], "pane.select_all")
+        self.assertEqual(bindings["cmd+c"], "pane.copy")
+        self.assertEqual(bindings["cmd+v"], "pane.paste")
+        for letter in "beijlosuxz":
+            self.assertEqual(bindings[f"cmd+{letter}"], "function", letter)
 
     def test_forward_argv_omits_server_for_a_local_session(self) -> None:
         argv = self.lua('rex_ssh_agent.forward_argv({ session_id = "session:x" })')

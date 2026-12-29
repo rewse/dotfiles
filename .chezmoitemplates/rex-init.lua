@@ -28,6 +28,22 @@ rex.bind("shift+space", function()
   return true
 end)
 
+-- Kiro CLI also drops the super modifier from kitty keyboard protocol
+-- encodings (Cmd+C arrives as CSI 99;9u), so a Cmd shortcut that reaches the
+-- terminal types its letter. A binding here overrides the Edit menu's
+-- shortcut, so bind the Edit menu keys to the pane actions they perform, and
+-- swallow the Cmd+letter keys that neither the menus nor Rex's default
+-- shortcuts use. Cmd+X and Cmd+Z have nothing to cut or undo in a terminal.
+-- https://github.com/kirodotdev/Kiro/issues/11745
+rex.bind("cmd+a", "pane.select_all")
+rex.bind("cmd+c", "pane.copy")
+rex.bind("cmd+v", "pane.paste")
+for _, letter in ipairs({ "b", "e", "i", "j", "l", "o", "s", "u", "x", "z" }) do
+  rex.bind("cmd+" .. letter, function()
+    return true
+  end)
+end
+
 -- Palette actions that forward this Mac's 1Password SSH agent to the focused
 -- session. Rex for Mac runs actions on this Mac even when the session is on
 -- another host, so the agent forwarded is this Mac's and its approval prompts
