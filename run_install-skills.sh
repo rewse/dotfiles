@@ -206,7 +206,8 @@ install_skills pbakaus/impeccable impeccable
 
 # gnucash is a custom skill in dot_agents/skills/gnucash. skills CLI may still
 # track it from an earlier install; do not add remove_skills gnucash, which
-# would delete the files chezmoi deploys.
+# would delete the files chezmoi deploys, and decline if an interactive
+# `skills update -g` offers to remove it.
 
 # Tavily AI. tavily-search covers extract, map and crawl in its references, and
 # replaces the per-command skills that upstream removed; remove those so hosts
