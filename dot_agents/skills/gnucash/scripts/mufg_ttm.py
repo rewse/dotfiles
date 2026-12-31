@@ -39,15 +39,19 @@ def _normalize(text: str) -> str:
 
 
 def _per_hundred_names(html: str) -> set[str]:
-    """Japanese names of currencies quoted per 100 units."""
-    notice = _normalize(html).find(_normalize(PER_HUNDRED_NOTICE))
-    if notice < 0:
-        return set()
-    names = STRONG.search(
-        _normalize(html), notice + len(_normalize(PER_HUNDRED_NOTICE))
-    )
-    if not names:
-        return set()
+    """Japanese names of currencies quoted per 100 units.
+
+    Raises ValueError when the notice cannot be read, because treating a
+    per-100 rate as a per-unit rate would be off by a factor of 100.
+    """
+    page = _normalize(html)
+    notice = page.find(_normalize(PER_HUNDRED_NOTICE))
+    table = page.find('<table class="data-table5">')
+    if notice < 0 or table < notice:
+        raise ValueError("the page has no notice of currencies quoted per 100 units")
+    names = STRONG.search(page[notice + len(_normalize(PER_HUNDRED_NOTICE)) : table])
+    if not names or not names.group(1).strip():
+        raise ValueError("the notice of currencies quoted per 100 units lists none")
     return {_normalize(name) for name in names.group(1).split("、")}
 
 
@@ -56,6 +60,7 @@ def parse_ttm(html: str, currency: str) -> Decimal | None:
     table = TABLE.search(html)
     if not table:
         return None
+    per_hundred = _per_hundred_names(html)
     # Most rows lack their <tr> start tag, so rows are split at </tr>.
     for row in table.group(1).split("</tr>"):
         cells = [cell.strip() for cell in CELL.findall(row)]
@@ -64,7 +69,7 @@ def parse_ttm(html: str, currency: str) -> Decimal | None:
         if not RATE.fullmatch(cells[5]):
             return None
         ttm = Decimal(cells[5])
-        if _normalize(cells[1]) in _per_hundred_names(html):
+        if _normalize(cells[1]) in per_hundred:
             ttm /= 100
         return ttm if ttm > 0 else None
     return None
@@ -134,7 +139,7 @@ def main(argv: list[str] | None = None) -> int:
     for day in sorted(set(args.dates)):
         try:
             rate_day, ttm = fetch_ttm(day, args.currency)
-        except LookupError as error:
+        except (LookupError, ValueError) as error:
             print(f"error: {error}", file=sys.stderr)
             return 2
         print(f"{day}\t{rate_day}\t{ttm:f}")

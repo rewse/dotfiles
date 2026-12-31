@@ -4,10 +4,13 @@ import importlib.util
 import subprocess
 import sys
 import unittest
+import urllib.error
 from datetime import date
 from decimal import Decimal
+from email.message import Message
 from pathlib import Path
 from types import ModuleType
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "dot_agents/skills/gnucash/scripts/mufg_ttm.py"
@@ -57,6 +60,13 @@ dummy footnote</p>
 \t\t<td class="t_right">11.69</td>
 \t\t<td class="t_right">12.19</td>
 \t</tr>
+\t\t<td>Indonesian Rupiah</td>
+\t\t<td>インドネシア・ルピア</td>
+\t\t<td class="t_center">IDR</td>
+\t\t<td class="t_right">0.92</td>
+\t\t<td class="t_right">0.86</td>
+\t\t<td class="t_right">0.89</td>
+\t</tr>
 </table>
 </body></html>
 """
@@ -76,6 +86,35 @@ class MufgTtmTest(unittest.TestCase):
 
     def test_parse_ttm_divides_per_hundred_currencies(self):
         self.assertEqual(self.module.parse_ttm(PAGE, "KRW"), Decimal("0.1219"))
+
+    def test_parse_ttm_matches_halfwidth_names_in_notice(self):
+        # The notice writes the name with a halfwidth middle dot.
+        self.assertEqual(self.module.parse_ttm(PAGE, "IDR"), Decimal("0.0089"))
+
+    def test_parse_ttm_without_notice_raises(self):
+        page = PAGE.replace("以下通貨のみ100通貨単位の円相場です。", "dummy")
+        with self.assertRaises(ValueError):
+            self.module.parse_ttm(page, "USD")
+
+    def test_fetch_page_treats_redirect_as_unpublished(self):
+        redirect = urllib.error.HTTPError(
+            f"{BASE}?y=2099&m=1&d=4",
+            302,
+            "Found",
+            Message(),
+            None,
+        )
+        opener = mock.Mock()
+        opener.open.side_effect = redirect
+        with mock.patch.object(
+            self.module.urllib.request, "build_opener", return_value=opener
+        ) as build:
+            self.assertIsNone(self.module.fetch_page(f"{BASE}?y=2099&m=1&d=4"))
+        self.assertIs(build.call_args.args[0], self.module._NoRedirect)
+        handler = self.module._NoRedirect()
+        self.assertIsNone(
+            handler.redirect_request(None, None, 302, "Found", {}, f"{BASE}?caution=1")
+        )
 
     def test_parse_ttm_unquoted_or_missing_is_none(self):
         self.assertIsNone(self.module.parse_ttm(PAGE, "MYR"))
