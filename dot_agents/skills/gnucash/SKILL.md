@@ -1,6 +1,6 @@
 ---
 name: gnucash
-description: Query and edit the GnuCash PostgreSQL database. Use when looking up past transactions, spending or income history, account balances, or when a purchase or payment happened; when correcting, recategorizing, or deleting existing transactions by hand; or for any other GnuCash database access, including the database steps of a statement import.
+description: Query and edit the GnuCash PostgreSQL database. Use when looking up past transactions, spending or income history, account balances, or when a purchase or payment happened; when correcting, recategorizing, or deleting existing transactions by hand; for any other GnuCash database access, including the database steps of a statement import; or when converting a foreign-currency amount to yen at the MUFG TTM.
 ---
 
 # GnuCash database
@@ -163,3 +163,13 @@ WHERE obj_guid = ANY (string_to_array(:'deleted_guids', ',')
 ```
 
 Then show the user the changed transactions with a read-only query. Delete `$work_dir` once the checks pass.
+
+## Exchange rates
+
+Convert a foreign-currency amount to yen at the MUFG TTM (the mid rate published by Mitsubishi UFJ Research and Consulting) for the day it happened:
+
+```bash
+python3 "$skill_dir/scripts/mufg_ttm.py" --currency USD 2099-05-15 2099-08-17
+```
+
+Each output line is the requested date, the date whose rate was used, and the TTM in yen per one unit of the currency, separated by tabs. A weekend, holiday, or other day without published rates uses the latest earlier day that has them, up to seven days back. Currencies that MUFG quotes per 100 units, such as KRW and IDR, are converted to one unit. The script exits with status 2 when no rate is found, which includes currencies MUFG does not publish, such as TWD and MOP.
