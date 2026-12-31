@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3 標準ライブラリ（`argparse`、`decimal`、`re`、`unicodedata`、`urllib.request`、`unittest`）。
 
-**Spec:** `docs/superpowers/specs/2026-12-31-gnucash-mufg-ttm-design.md`
+**Spec:** `docs/superpowers/archive/specs/2026-12-31-gnucash-mufg-ttm-design.md`
 
 ## Global Constraints
 
