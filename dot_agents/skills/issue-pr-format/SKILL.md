@@ -21,7 +21,7 @@ The types apply on every platform. "Issue" includes tickets, and "pull request" 
 
 Write the title and body in English. When the user names a language, write both in that language and translate the headings too.
 
-Before showing a draft to the user, revise it with the `humanizer` skill when it is in English, or with the `yomiyasu` skill when it is in Japanese. When the draft's language differs from the language you chat with the user in, show a reference translation of the title and body in the chat language after the draft. The translation is for the user's review only; submit the draft itself.
+Before showing a draft to the user, revise its prose, headings included, with the `humanizer` skill when it is in English, or with the `yomiyasu` skill when it is in Japanese. Take only the revised draft from the skill, and keep the closing offer line, commands, and quoted output unchanged. When the draft's language differs from the language you chat with the user in, show a reference translation of the revised title and body in the chat language after the draft. The translation is for the user's review only; submit the draft itself.
 
 ## Choosing a type
 
@@ -53,12 +53,12 @@ Use these exact headings, in this order.
 |---|---|---|
 | Summary | Required | What goes wrong and why it is a problem |
 | Expected | Recommended | What should happen, and the basis for expecting it |
-| Actual | Recommended | What happens instead: a short description and the decisive error line, with the full log folded. For a regression, also how the last version without the problem behaves |
+| Actual | Recommended | What happens instead: a short description and the decisive error line, with the full log folded. For a regression, also how the newest version known to work behaves |
 | Frequency | Optional | When known: every time, N of M runs, only under a condition |
 | Impact | Recommended | Who is blocked from what, and how badly |
 | Workaround | Optional | When a way to get by until the fix exists |
 | Environment | Optional | When it happens only on certain hosts, OS, or versions |
-| Steps to reproduce | Optional | When actions reproduce it. For a regression, also the result of the same steps on the last version without the problem |
+| Steps to reproduce | Optional | When actions reproduce it. For a regression, also the result of the same steps on the newest version known to work |
 | References | Optional | When the body relies on sources such as specs, documentation, or upstream issues and pull requests: one link per source |
 
 ### Request
