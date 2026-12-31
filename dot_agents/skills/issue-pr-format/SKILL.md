@@ -51,12 +51,12 @@ Use these exact headings, in this order.
 |---|---|---|
 | Summary | Required | What goes wrong and why it is a problem |
 | Expected | Recommended | What should happen, and the basis for expecting it |
-| Actual | Recommended | What happens instead: a short description and the decisive error line, with the full log folded |
+| Actual | Recommended | What happens instead: a short description and the decisive error line, with the full log folded. For a regression, also how the last version without the problem behaves |
 | Frequency | Optional | When known: every time, N of M runs, only under a condition |
 | Impact | Recommended | Who is blocked from what, and how badly |
 | Workaround | Optional | When a way to get by until the fix exists |
 | Environment | Optional | When it happens only on certain hosts, OS, or versions |
-| Steps to reproduce | Optional | When actions reproduce it |
+| Steps to reproduce | Optional | When actions reproduce it. For a regression, also the result of the same steps on the last version without the problem |
 | References | Optional | When the body relies on sources such as specs, documentation, or upstream issues and pull requests: one link per source |
 
 ### Request
@@ -120,4 +120,5 @@ Limitations follows Changes and Not verified follows Tests, because each is judg
 - Put the links to sources in References, one `- [Title](URL)` line each, with the page's own title as Title. On platforms without Markdown, use their link markup, such as `* [Title|URL]` in Jira. In the other sections, name a source in words where it supports a claim, such as "RFC 8259, section 6".
 - Fold logs, command output, and diffs longer than 10 lines, with the fold's label naming what is inside. Use `<details><summary>…</summary>` on GitHub and GitLab, and the platform's own collapsible markup elsewhere, such as `{expand:…}` in Jira. Where the platform has none, attach the full output and quote only the decisive lines in the body. Keep the short description and the decisive lines outside the fold.
 - Never fold the commands in Steps or After merge, whatever their length.
+- End a Bug issue with this line, after the last section, when the writer or their agent knows how to fix the problem and the project welcomes pull requests from outside contributors, because its contributing guide invites them or its recent issues show reporters offering one and maintainers accepting: `If you'd like, I could also open a PR for a fix, if that helps.` Write it in the body's language. It is the only offer to contribute in the body, so leave such offers out of the Summary and other sections. When either condition is not clearly met, leave the line out.
 - When neither the writer nor their agent will build a feature and the maintainers have not asked for an implementation idea, describe the behavior a user sees and leave the implementation to whoever builds it: omit Proposal, and write a decision the writer cares about, such as hiding an item rather than deleting it, in Summary or Out of scope without internal names such as functions, settings keys, or file names. Those names may appear in Why as evidence of the current behavior.
