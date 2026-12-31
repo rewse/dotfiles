@@ -9,14 +9,14 @@ workflows:
     '.github/workflows/lint.yml':
         - 'actions/checkout@v7.0.1'
         - 'astral-sh/setup-uv@v10.4.2'
-        - 'rewse/actions@v2.3.5'
+        - 'rewse/actions@v2.3.7'
     '.github/workflows/pullfrog.yml':
         - 'actions/checkout@v7.0.1'
         - 'astral-sh/setup-uv@v10.4.2'
-        - 'rewse/actions@v2.3.5'
+        - 'rewse/actions@v2.3.7'
     '.github/workflows/trufflehog.yml':
         - 'actions/checkout@v7.0.1'
-        - 'rewse/actions@v2.3.5'
+        - 'rewse/actions@v2.3.7'
 dependencies:
     'actions/checkout@v7.0.1':
         ref: 'v7.0.1'
@@ -33,15 +33,15 @@ dependencies:
         commit: 'sha1-e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e'
         owner_id: 90395851
         repo_id: 242854909
-    'pullfrog/pullfrog@c5d178173c3512afc3c55ced9ef2868f8205976b':
-        ref: 'v0.1.183'
-        commit: 'sha1-c5d178173c3512afc3c55ced9ef2868f8205976b'
+    'pullfrog/pullfrog@4aeccc0c8870c753276f7abe6a646b3cec818780':
+        ref: 'v0.1.193'
+        commit: 'sha1-4aeccc0c8870c753276f7abe6a646b3cec818780'
         owner_id: 223181266
         repo_id: 1032749534
-    'rewse/actions@v2.3.5':
-        ref: 'v2.3.5'
-        commit: 'sha1-f1c755cd2c3f1d85c36f5821950a38e4bd109575'
+    'rewse/actions@v2.3.7':
+        ref: 'v2.3.7'
+        commit: 'sha1-61422984102cceceacb8d3c0dddc69d0e24d5709'
         owner_id: 868951
         repo_id: 1389668224
         uses:
-            - 'pullfrog/pullfrog@c5d178173c3512afc3c55ced9ef2868f8205976b'
+            - 'pullfrog/pullfrog@4aeccc0c8870c753276f7abe6a646b3cec818780'
