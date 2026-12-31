@@ -21,7 +21,7 @@ The types apply on every platform. "Issue" includes tickets, and "pull request" 
 
 Write the title and body in English. When the user names a language, write both in that language and translate the headings too.
 
-Before showing a draft to the user, revise its prose, headings included, with the `humanizer` skill when it is in English, or with the `yomiyasu` skill when it is in Japanese. Take only the revised draft from the skill, and keep the closing offer line, commands, and quoted output unchanged. When the draft's language differs from the language you chat with the user in, show a reference translation of the revised title and body in the chat language after the draft. The translation is for the user's review only; submit the draft itself.
+Before showing a draft to the user, revise its title and prose with the `humanizer` skill when it is in English, or with the `yomiyasu` skill when it is in Japanese. Take only the revised draft from the skill, and keep the section headings, the closing offer line, commands, and quoted output unchanged. When the draft's language differs from the language you chat with the user in, show a reference translation of the revised title and body in the chat language after the draft. The translation is for the user's review only; submit the draft itself.
 
 ## Choosing a type
 
