@@ -96,6 +96,15 @@ class MufgTtmTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.module.parse_ttm(page, "USD")
 
+    def test_parse_ttm_notice_names_must_be_in_table(self):
+        # An unexpected separator joins the names into one that no row has,
+        # which would leave KRW at its per-100 rate.
+        page = PAGE.replace(
+            "インドネシア･ルピア､韓国ウォン", "インドネシア･ルピア,韓国ウォン"
+        )
+        with self.assertRaises(ValueError):
+            self.module.parse_ttm(page, "KRW")
+
     def test_fetch_page_treats_redirect_as_unpublished(self):
         redirect = urllib.error.HTTPError(
             f"{BASE}?y=2099&m=1&d=4",

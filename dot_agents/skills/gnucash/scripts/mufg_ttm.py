@@ -62,9 +62,18 @@ def parse_ttm(html: str, currency: str) -> Decimal | None:
         return None
     per_hundred = _per_hundred_names(html)
     # Most rows lack their <tr> start tag, so rows are split at </tr>.
-    for row in table.group(1).split("</tr>"):
-        cells = [cell.strip() for cell in CELL.findall(row)]
-        if len(cells) < 6 or cells[2] != currency:
+    rows = [
+        [cell.strip() for cell in CELL.findall(row)]
+        for row in table.group(1).split("</tr>")
+    ]
+    rows = [cells for cells in rows if len(cells) >= 6]
+    unknown = per_hundred - {_normalize(cells[1]) for cells in rows}
+    if unknown:
+        # A name no row has means the notice was misread, and a per-100 rate
+        # would then pass as a per-unit rate.
+        raise ValueError(f"per-100 notice names no listed currency: {sorted(unknown)}")
+    for cells in rows:
+        if cells[2] != currency:
             continue
         if not RATE.fullmatch(cells[5]):
             return None
