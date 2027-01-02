@@ -636,6 +636,19 @@ class RedirectGuardKiroTest(unittest.TestCase):
         self.assert_silent("echo hi > ../out.txt", "sub")
         self.assert_blocked("echo hi > ../../out.txt", "sub")
 
+    def test_tool_cwd_expands_tilde(self) -> None:
+        self.assert_blocked("echo x > ../.zshrc", "~/Desktop")
+        self.assert_silent("echo x > x.txt", "~/Desktop")
+        self.assert_silent("echo x > project/out.txt", "~")
+        self.assert_blocked("echo x > out.txt", "~")
+
+    def test_tool_cwd_with_expansions_resolves_no_relative_target(self) -> None:
+        for tool_cwd in ("$HOME/Desktop", "${HOME}/Desktop", "`pwd`", "$(pwd)"):
+            with self.subTest(tool_cwd=tool_cwd):
+                self.assert_blocked("echo x > ../.zshrc", tool_cwd)
+                self.assert_blocked("echo x > x.txt", tool_cwd)
+        self.assert_silent("echo x > /tmp/x", "$HOME/Desktop")
+
     def test_runs_under_the_macos_system_python(self) -> None:
         if not SYSTEM_PYTHON.exists():
             self.skipTest("needs the system Python")

@@ -127,7 +127,12 @@ def allowed_roots(cwd: str) -> list[str]:
     return [os.path.realpath(root) for root in roots]
 
 
-def resolve(target: str, cwd: str) -> str | None:
+def resolve(target: str, cwd: str | None) -> str | None:
+    """Returns the real path of the target, or None if it cannot be resolved.
+
+    A cwd of None is a base directory the hook cannot resolve, so only
+    absolute targets resolve under it.
+    """
     if (
         UNRESOLVABLE & set(target)
         or CONTROL.search(target)
@@ -137,7 +142,10 @@ def resolve(target: str, cwd: str) -> str | None:
     # ~user expands to another account's home, which this hook does not look up.
     if target.startswith("~") and target != "~" and not target.startswith("~/"):
         return None
-    path = os.path.join(cwd, os.path.expanduser(target))
+    path = os.path.expanduser(target)
+    if cwd is None and not os.path.isabs(path):
+        return None
+    path = os.path.join(cwd or "", path)
     # Linux links /dev/stdout and /dev/fd/N into /proc, so match devices
     # before following symlinks.
     if is_device(os.path.normpath(path)):
@@ -363,14 +371,22 @@ def blocked_targets(command: str, root_cwd: str, cwd: str | None = None) -> list
     A directory change counts even inside a here-document body, so that a
     misread here-document operator cannot hide it.
     """
-    cwd = os.path.join(root_cwd, cwd) if cwd else root_cwd
+    # Kiro expands `~` in the tool cwd but no other shell expansion; a cwd
+    # that holds one is not trusted as the base of relative targets.
+    base: str | None = root_cwd
+    if cwd:
+        base = (
+            None
+            if UNRESOLVABLE & set(cwd)
+            else os.path.join(root_cwd, os.path.expanduser(cwd))
+        )
     changes_directory = any(
         DIRECTORY_CHANGES & command_words(command, commenters)
         for commenters in COMMENT_MODES
     )
 
     def is_blocked(target: str) -> bool:
-        path = resolve(target, cwd)
+        path = resolve(target, base)
         return (
             path is None
             or not is_allowed(path, root_cwd)
